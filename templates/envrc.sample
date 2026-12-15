@@ -47,6 +47,7 @@ source_env_if_exists .envrc.local
 # export HERMES_TEST_CMD="make test"     # this repo's tests, run by `hermes-status --tests` (default: none)
 # export HERMES_LOG_LINES=30             # log lines hermes-status shows
 # export HERMES_PR_LIMIT=8               # PRs hermes-status lists
+# export HERMES_STATUS_PULL=1            # hermes-status pulls beads first, as --pull (default: 0)
 
 # --- hermes-review (the PR reviewer) ---
 # export REVIEWER_AGENT=ollama           # ollama (local model) or claude (claude -p)

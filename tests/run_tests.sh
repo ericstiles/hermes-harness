@@ -354,6 +354,8 @@ child_tests requeue "$HERE/requeue_tests.sh"
 child_tests "exclude-labels" "$HERE/exclude_labels_tests.sh"
 # --- a blocked issue is parked and the loop goes on (bead yiv); runs standalone too ---
 child_tests "blocked-continue" "$HERE/blocked_continue_tests.sh"
+# --- hermes-status --pull / HERMES_STATUS_PULL: beads pulled before the snapshot; runs standalone too ---
+child_tests "status-pull" "$HERE/status_pull_tests.sh"
 # --- hermes-review: CLI wrapper + Python unit tests (pytest via uv; skipped without uv) ---
 out=$("$BIN/hermes-review" --help 2>&1)
 say "$out" | grep -q 'reviewer agent for Hermes PRs' && ok "hermes-review --help" || bad "review help" "$out"

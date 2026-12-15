@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # hermes-status — READ-ONLY snapshot of the Hermes agent loop for the CURRENT repo.
 #
-# Usage: hermes-status [--tests]     (run from the target repo, or set HERMES_REPO)
+# Usage: hermes-status [--tests] [--pull]   (run from the target repo, or set HERMES_REPO)
 #   --tests   also test origin/main in a throwaway worktree (cleaned up).
 #             Default command: pytest in a fresh venv. Override with
 #             HERMES_TEST_CMD="npm ci && npm test" (run inside the worktree).
+#   --pull    run `bd dolt pull` before the beads section, so it shows the remote's state
+#             rather than a stale local copy (same as HERMES_STATUS_PULL=1)
 #   -h, --help  show this help and exit (needs no repo)
 # Env (all optional): HERMES_LOG_DIR HERMES_LOG_LINES=30 HERMES_PR_LIMIT=8 HERMES_REPO
 #             HERMES_EXCLUDE_LABELS (owner-present): ready issues with these labels are listed
 #             as "waiting on you"; unattended runs skip them
+#             HERMES_STATUS_PULL=1: always pull beads first (as --pull)
 #
-# Never commits, pushes, pulls beads, or writes in the repo. Each section
+# Never commits, pushes, or writes in the repo, and pulls beads only when asked (--pull);
+# a pull updates the local beads database, never tracked files. Each section
 # tolerates failure and prints "unavailable: <reason>".
 set -uo pipefail
 # Resolve symlinks (hermes-* are symlinked onto PATH), then locate the harness.
@@ -25,7 +29,13 @@ hh_help_requested "$@" && { hh_print_help "${BASH_SOURCE[0]}"; exit 0; }
 hh_repo || exit 0
 cd "$REPO_ROOT" || exit 0
 LINES_N=${HERMES_LOG_LINES:-30}; PRS=${HERMES_PR_LIMIT:-8}
-RUN_TESTS=0; [ "${1:-}" = "--tests" ] && RUN_TESTS=1
+RUN_TESTS=0; PULL=${HERMES_STATUS_PULL:-0}
+for arg in "$@"; do
+  case $arg in
+    --tests) RUN_TESTS=1 ;;
+    --pull) PULL=1 ;;
+  esac
+done
 # shellcheck source=../lib/classify.sh
 . "$HARNESS_HOME/lib/classify.sh"
 
@@ -50,7 +60,10 @@ hdr "refused by hermes-review (at the PR's current commit)"
 if have gh; then try "hermes-review --list-refused" "$HARNESS_HOME/bin/hermes-review" --list-refused
 else echo "unavailable: gh not found"; fi
 
-hdr "beads (local copy; not synced by this script)"
+if have bd && [ "$PULL" = 1 ]; then
+  if bd dolt pull >/dev/null 2>&1; then hdr "beads (pulled from the Dolt remote just now)"
+  else hdr "beads (local copy; not synced by this script)"; echo "warning: bd dolt pull failed; showing the local copy"; fi
+else hdr "beads (local copy; not synced by this script)"; fi
 if have bd; then
   echo "-- ready"; try "bd ready" bd ready
   if ! excluded=$(python3 "$HARNESS_HOME/lib/requeue.py" labels 2>&1); then

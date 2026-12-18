@@ -178,18 +178,18 @@ say "$loaded" | grep -qx 'sourced lib/requeue.sh' && say "$loaded" | grep -qx 'r
 for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
   missing=""
   for want in 'RUN_REQUEUED' 'RUN_BLOCKED' 'bd dep add <id> <blocker>' 'bd unclaim <id>' 'REQUEUED: blocked by <blocker>' 'Work issue <id>'; do
-    grep -qF -- "$want" "$ROOT/$doc" || missing="$missing [$want]"
+    grep -qF -- "$want" "$(workflow_doc "$doc")" || missing="$missing [$want]"
   done
   [ -z "$missing" ] && ok "requeue: $doc describes the requeue steps" || bad "requeue: $doc" "missing$missing"
   # review of PR #47: bd refuses `dep add` over another edge type (discovered-from, related)
-  grep -qF 'already exists with type' "$ROOT/$doc" && grep -qF 'bd dep remove <id> <blocker>' "$ROOT/$doc" \
+  grep -qF 'already exists with type' "$(workflow_doc "$doc")" && grep -qF 'bd dep remove <id> <blocker>' "$(workflow_doc "$doc")" \
     && ok "requeue: $doc replaces an edge of another type" || bad "requeue: $doc edge type" "missing"
   # review of PR #47: the next run shares the clone, so nothing may stay uncommitted
-  grep -qF 'git add -A && git commit -m "wip(<id>): <summary>"' "$ROOT/$doc" \
-    && [ "$(grep -cF 'git status --porcelain' "$ROOT/$doc")" -ge 3 ] \
-    && grep -qF 'commit and push anything uncommitted to `bd/<T>`' "$ROOT/$doc" \
-    && grep -qF 'git log origin/main..bd/<id>' "$ROOT/$doc" && [ "$(grep -cF 'git switch --no-track -c bd/<id> origin/main' "$ROOT/$doc")" -ge 2 ] \
-    && grep -qF 'WIP: bd/<T>' "$ROOT/$doc" \
+  grep -qF 'git add -A && git commit -m "wip(<id>): <summary>"' "$(workflow_doc "$doc")" \
+    && [ "$(grep -cF 'git status --porcelain' "$(workflow_doc "$doc")")" -ge 3 ] \
+    && grep -qF 'commit and push anything uncommitted to `bd/<T>`' "$(workflow_doc "$doc")" \
+    && grep -qF 'git log origin/main..bd/<id>' "$(workflow_doc "$doc")" && [ "$(grep -cF 'git switch --no-track -c bd/<id> origin/main' "$(workflow_doc "$doc")")" -ge 2 ] \
+    && grep -qF 'WIP: bd/<T>' "$(workflow_doc "$doc")" \
     && ok "requeue: $doc leaves a clean clone, review-fix too" || bad "requeue: $doc clean clone" "missing"
 done
 
@@ -199,8 +199,8 @@ G() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=t -c us
       -c core.hooksPath=/dev/null -c init.templateDir= -c push.default=upstream "$@" >/dev/null 2>&1; }
 oid() { git -C "$tmp/o.git" rev-parse -q --verify "$1" 2>/dev/null; }
 for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
-  make=$(grep -oF -m 1 'git switch --no-track -c bd/<id> origin/main' "$ROOT/$doc" | head -n 1)
-  push=$(grep -oF -m 1 'git push -u origin bd/<id>:refs/heads/bd/<id>' "$ROOT/$doc" | head -n 1)
+  make=$(grep -oF -m 1 'git switch --no-track -c bd/<id> origin/main' "$(workflow_doc "$doc")" | head -n 1)
+  push=$(grep -oF -m 1 'git push -u origin bd/<id>:refs/heads/bd/<id>' "$(workflow_doc "$doc")" | head -n 1)
   rm -rf "$tmp/o.git" "$tmp/c"; G init -q --bare -b main "$tmp/o.git"; G clone -q "$tmp/o.git" "$tmp/c"
   echo a > "$tmp/c/a"; G -C "$tmp/c" add a; G -C "$tmp/c" commit -q -m a; G -C "$tmp/c" push -q origin HEAD:main
   before=$(oid main); done_ok=0
@@ -215,8 +215,8 @@ for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
     && [ "$(oid bd/om-a)" = "$(git -C "$tmp/c" rev-parse HEAD)" ] \
     && ok "requeue: $doc: the documented branch and pushes never reach main" \
     || bad "requeue: $doc push safety" "make='$make' push='$push' ok=$done_ok main=$before->$(oid main)"
-  ! grep -qE 'git checkout -b bd/|push the branch|, push it,' "$ROOT/$doc" \
-    && ok "requeue: $doc leaves no unspecified branch or push step" || bad "requeue: $doc vague push" "$(grep -nE 'git checkout -b bd/|push the branch|, push it,' "$ROOT/$doc")"
+  ! grep -qE 'git checkout -b bd/|push the branch|, push it,' "$(workflow_doc "$doc")" \
+    && ok "requeue: $doc leaves no unspecified branch or push step" || bad "requeue: $doc vague push" "$(grep -nE 'git checkout -b bd/|push the branch|, push it,' "$(workflow_doc "$doc")")"
 done
 wrapup=$(sed -n '/^wrapup_prompt()/,/^}/p' "$ROOT/bin/hermes-run")
 say "$wrapup" | grep -qF 'git push origin <branch>:refs/heads/<branch>' && say "$wrapup" | grep -qF 'review-fix' \
@@ -224,14 +224,14 @@ say "$wrapup" | grep -qF 'git push origin <branch>:refs/heads/<branch>' && say "
   && ok "requeue: the wrap-up prompt names the right branch, review-fix too, and its destination" || bad "requeue: wrap-up push" "$wrapup"
 # --- review nits of PR #47 (hermes-harness-paf), in both workflow copies ---
 for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
-  loose=$(grep -nE 'git push[^`]*origin bd/<(T|id)>' "$ROOT/$doc" | grep -v ':refs/heads/bd/')
-  [ -z "$loose" ] && [ "$(grep -cF 'git push origin bd/<T>:refs/heads/bd/<T>' "$ROOT/$doc")" -ge 3 ] \
-    && grep -qF 'git push --force-with-lease origin bd/<T>:refs/heads/bd/<T>' "$ROOT/$doc" \
+  loose=$(grep -nE 'git push[^`]*origin bd/<(T|id)>' "$(workflow_doc "$doc")" | grep -v ':refs/heads/bd/')
+  [ -z "$loose" ] && [ "$(grep -cF 'git push origin bd/<T>:refs/heads/bd/<T>' "$(workflow_doc "$doc")")" -ge 3 ] \
+    && grep -qF 'git push --force-with-lease origin bd/<T>:refs/heads/bd/<T>' "$(workflow_doc "$doc")" \
     && ok "workflow: $doc: every bd push names its destination" || bad "workflow: $doc push destinations" "$loose"
-  grep -qF 'git switch bd/<id>' "$ROOT/$doc" && grep -qF 'git pull --ff-only origin bd/<id>' "$ROOT/$doc" \
-    && ! grep -q 'checkout -B bd/' "$ROOT/$doc" && [ "$(grep -cF 'do not commit, reset or push' "$ROOT/$doc")" -ge 2 ] \
+  grep -qF 'git switch bd/<id>' "$(workflow_doc "$doc")" && grep -qF 'git pull --ff-only origin bd/<id>' "$(workflow_doc "$doc")" \
+    && ! grep -q 'checkout -B bd/' "$(workflow_doc "$doc")" && [ "$(grep -cF 'do not commit, reset or push' "$(workflow_doc "$doc")")" -ge 2 ] \
     && ok "workflow: $doc: a branch already in the clone is continued, not recreated" || bad "workflow: $doc local branch" "missing"
-  grep -qF 'do not apply to these runs' "$ROOT/$doc" \
+  grep -qF 'do not apply to these runs' "$(workflow_doc "$doc")" \
     && ok "workflow: $doc: the interactive git steps do not apply to unattended runs" || bad "workflow: $doc unattended" "missing"
 done
 
@@ -274,7 +274,7 @@ G -C "$tmp/c" fetch -q origin; ! G -C "$tmp/c" checkout --detach origin/main && 
 # commit. Runs the documented command from every state the shared clone can hold the branch in.
 start='git fetch origin && git switch bd/<T> && git pull --ff-only origin bd/<T>'
 for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
-  cmd=$(grep -oF -m 1 "$start" "$ROOT/$doc" | head -n 1); cmd=${cmd//<T>/om-t}
+  cmd=$(grep -oF -m 1 "$start" "$(workflow_doc "$doc")" | head -n 1); cmd=${cmd//<T>/om-t}
   rm -rf "$tmp/o.git" "$tmp/c" "$tmp/pr"
   G init -q --bare -b main "$tmp/o.git"; G clone -q "$tmp/o.git" "$tmp/pr"; echo a > "$tmp/pr/a"
   G -C "$tmp/pr" add -A; G -C "$tmp/pr" commit -q -m a; G -C "$tmp/pr" push -q origin HEAD:main

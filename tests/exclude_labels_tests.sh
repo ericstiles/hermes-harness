@@ -118,10 +118,10 @@ say "$s" | grep -q 'unavailable: .*HERMES_EXCLUDE_LABELS' && say "$s" | grep -q 
 say "$("$BIN/hermes-run" --help)" | grep -q 'HERMES_EXCLUDE_LABELS=owner-present' \
   && ok "exclude: hermes-run --help documents the setting" || bad "exclude: help" "no HERMES_EXCLUDE_LABELS"
 for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
-  text=$(tr '\n' ' ' < "$ROOT/$doc" | tr -s ' ')
+  text=$(tr '\n' ' ' < "$(workflow_doc "$doc")" | tr -s ' ')
   say "$text" | grep -qF "\`$STEP1\`" && say "$text" | grep -qF 'If your prompt gives another pick command, use that one' \
-    && say "$text" | grep -qF 'bd ready --exclude-type epic --exclude-label owner-present --sort priority' \
-    && ok "workflow: $doc: step 1 and the diagram leave out owner-present" || bad "workflow: $doc step 1" "missing"
+    && [ -z "$(say "$text" | grep -oE 'bd ready.{0,80}' | grep -vF -- '--exclude-label owner-present')" ] \
+    && ok "workflow: $doc: step 1 and every other bd ready leave out owner-present" || bad "workflow: $doc step 1" "missing"
   say "$text" | grep -qF 'real host names, IP addresses, usernames or home or library paths' \
     && say "$text" | grep -qF 'notes, PR text, commit messages' \
     && ok "workflow: $doc: no real hosts, IPs or usernames in notes, PRs or commits" || bad "workflow: $doc hosts rule" "missing"

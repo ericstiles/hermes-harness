@@ -7,6 +7,9 @@
 #
 # Files (paths relative to the target repo's top level):
 #   AGENTS.md        managed: always an identical copy of this harness's AGENTS.md.
+#   docs/AGENTS_REVIEW_FIX.md, docs/AGENTS_NEW_ISSUE.md
+#                    managed the same way: AGENTS.md sends the agent to them for
+#                    review-fix issues and for filing a new issue.
 #   AGENTS_LOCAL.md  seeded: created from templates/AGENTS_LOCAL.md only when missing.
 #                    An existing one is never modified or deleted (the repo's own rules).
 #   CLAUDE.md        managed block between the HERMES-HARNESS markers: an @AGENTS_LOCAL.md
@@ -24,6 +27,8 @@ HARNESS_HOME=$(cd "$(dirname "$_s")/.." && pwd -P)
 BEGIN_MARK="<!-- BEGIN HERMES-HARNESS (managed by hermes-setup; edits inside are overwritten) -->"
 END_MARK="<!-- END HERMES-HARNESS -->"
 IGNORE_LINES=("logs/" ".envrc.local")
+# Files copied verbatim from the harness (same path in the target repo).
+MANAGED=(AGENTS.md docs/AGENTS_REVIEW_FIX.md docs/AGENTS_NEW_ISSUE.md)
 
 usage() { awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"; }
 die() { echo "hermes-setup: $*" >&2; exit 2; }
@@ -45,7 +50,7 @@ common() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
 if [ "$TOP" = "$HARNESS_HOME" ] || [ "$(common "$TOP")" = "$(common "$HARNESS_HOME" 2>/dev/null)" ]; then
   die "$TOP is the harness itself (or one of its worktrees); its AGENTS.md is the source"
 fi
-for src in AGENTS.md templates/AGENTS_LOCAL.md templates/CLAUDE_SNIPPET.md; do
+for src in "${MANAGED[@]}" templates/AGENTS_LOCAL.md templates/CLAUDE_SNIPPET.md; do
   [ -f "$HARNESS_HOME/$src" ] || die "harness file missing: $HARNESS_HOME/$src"
 done
 
@@ -106,7 +111,7 @@ gitignore() {
 }
 
 echo "hermes-setup: $TOP$([ "$CHECK" -eq 1 ] && echo ' (check only)')"
-apply AGENTS.md "$HARNESS_HOME/AGENTS.md"
+for name in "${MANAGED[@]}"; do apply "$name" "$HARNESS_HOME/$name"; done
 if [ -e "$TOP/AGENTS_LOCAL.md" ]; then report kept AGENTS_LOCAL.md
 else apply AGENTS_LOCAL.md "$HARNESS_HOME/templates/AGENTS_LOCAL.md"; fi
 claude_md "$WORK/CLAUDE.md" && apply CLAUDE.md "$WORK/CLAUDE.md"

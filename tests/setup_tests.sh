@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Sourced by tests/run_tests.sh (uses ok/bad/eq, $tmp $BIN $ROOT).
 # bin/hermes-setup lays down the baseline files a target repo needs from the harness:
-# AGENTS.md (identical copy), AGENTS_LOCAL.md (stub only if missing, never modified),
+# AGENTS.md and the two docs it points to (identical copies), AGENTS_LOCAL.md (stub only if missing, never modified),
 # a managed block in CLAUDE.md, and the logs/ + .envrc.local lines in .gitignore.
 SR="$tmp/setup-target"; mkdir -p "$SR"; git -C "$SR" init -q -b main
 setup() { "$BIN/hermes-setup" "$@" 2>&1; }
-digest() { (cd "$SR" && cat AGENTS.md AGENTS_LOCAL.md CLAUDE.md .gitignore 2>/dev/null) | shasum | cut -c1-40; }
+digest() { (cd "$SR" && cat AGENTS.md docs/AGENTS_REVIEW_FIX.md docs/AGENTS_NEW_ISSUE.md AGENTS_LOCAL.md CLAUDE.md \
+  .gitignore 2>/dev/null) | shasum | cut -c1-40; }
 
 # --- fresh repo gets every baseline file ---
 out=$(setup "$SR"); rc=$?
 eq "setup: fresh repo exits 0" "$rc" 0
 cmp -s "$ROOT/AGENTS.md" "$SR/AGENTS.md" && ok "setup: AGENTS.md is an identical copy" || bad "setup AGENTS.md" "differs"
+for d in docs/AGENTS_REVIEW_FIX.md docs/AGENTS_NEW_ISSUE.md; do
+  grep -qF "\`$d\`" "$ROOT/AGENTS.md" && cmp -s "$ROOT/$d" "$SR/$d" \
+    && ok "setup: $d (named in AGENTS.md) is an identical copy" || bad "setup $d" "$(ls "$SR/docs" 2>&1)"
+done
 cmp -s "$ROOT/templates/AGENTS_LOCAL.md" "$SR/AGENTS_LOCAL.md" && ok "setup: AGENTS_LOCAL.md seeded from the template" \
   || bad "setup AGENTS_LOCAL seed" "$(ls "$SR")"
 grep -q '^@AGENTS_LOCAL.md\|@AGENTS_LOCAL.md' "$SR/CLAUDE.md" && grep -q 'hermes-status' "$SR/CLAUDE.md" \
@@ -27,8 +32,11 @@ eq "setup: second run changes nothing" "$(digest)" "$before"
 
 # --- AGENTS_LOCAL.md is never modified; AGENTS.md drift is restored ---
 printf '# my rules\nquality gate: make test\n' > "$SR/AGENTS_LOCAL.md"; local_sum=$(shasum < "$SR/AGENTS_LOCAL.md")
-echo "local edit" >> "$SR/AGENTS.md"
+echo "local edit" >> "$SR/AGENTS.md"; echo "local edit" >> "$SR/docs/AGENTS_REVIEW_FIX.md"
 out=$(setup "$SR")
+cmp -s "$ROOT/docs/AGENTS_REVIEW_FIX.md" "$SR/docs/AGENTS_REVIEW_FIX.md" \
+  && say "$out" | grep -q '^updated  *docs/AGENTS_REVIEW_FIX.md' \
+  && ok "setup: a drifted docs/AGENTS_REVIEW_FIX.md is restored and reported" || bad "setup docs restore" "$out"
 eq "setup: existing AGENTS_LOCAL.md untouched" "$(shasum < "$SR/AGENTS_LOCAL.md")" "$local_sum"
 cmp -s "$ROOT/AGENTS.md" "$SR/AGENTS.md" && ok "setup: drifted AGENTS.md restored" || bad "setup restore" "differs"
 say "$out" | grep -q '^updated  *AGENTS.md' && ok "setup: reports updated AGENTS.md" || bad "setup update report" "$out"

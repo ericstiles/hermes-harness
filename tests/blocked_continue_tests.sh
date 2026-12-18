@@ -306,8 +306,11 @@ hrun 3
 
 # --- the workflow text and the settings are documented ---
 for f in AGENTS.md templates/AGENTS_WORKFLOW.md; do
-  text=$(tr '\n' ' ' < "$ROOT/$f" | tr -s ' ')
-  [ "$(say "$text" | grep -o -- '--status blocked --append-notes "BLOCKED: ' | grep -c .)" = 3 ] \
+  text=$(tr '\n' ' ' < "$(workflow_doc "$f")" | tr -s ' ')
+  # every blocking command uses the format (the runbook writes it once, in its blocker step, and its
+  # other block points send the agent there; the full workflow template repeats it at each one)
+  formatted=$(say "$text" | grep -o -- '--status blocked --append-notes "BLOCKED: ' | grep -c .)
+  [ "$formatted" -ge 1 ] && [ "$(say "$text" | grep -o -- '--status blocked' | grep -c .)" = "$formatted" ] \
     && say "$text" | grep -qF 'BLOCKED: <kind>: <why>. Unblock by: <what a human must do>' \
     && say "$text" | grep -qF '`requirements`, `access`, `sandbox-denied`, `environment`' \
     && ok "workflow: $f gives the BLOCKED: note format everywhere it blocks" || bad "workflow: $f" "format or kinds missing"

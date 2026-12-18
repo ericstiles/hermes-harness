@@ -7,6 +7,15 @@ ok()  { pass=$((pass+1)); echo "ok   - $1"; }
 bad() { fail=$((fail+1)); echo "FAIL - $1 (got: ${2:-})"; }
 eq()  { [ "$2" = "$3" ] && ok "$1" || bad "$1" "$2 != $3"; }
 say() { ( trap '' PIPE; printf '%s\n' "$1" ) 2>/dev/null || true; }
+# workflow_doc <doc>: the file a workflow-text test reads for <doc>. AGENTS.md is a short runbook
+# that sends the agent to docs/AGENTS_REVIEW_FIX.md and docs/AGENTS_NEW_ISSUE.md (hermes-setup
+# copies all three), so for AGENTS.md the three are checked together as one text.
+workflow_doc() {
+  if [ "$1" = AGENTS.md ]; then
+    cat "$ROOT/AGENTS.md" "$ROOT/docs/AGENTS_REVIEW_FIX.md" "$ROOT/docs/AGENTS_NEW_ISSUE.md" > "$tmp/agents-set.md"
+    echo "$tmp/agents-set.md"
+  else echo "$ROOT/$1"; fi
+}
 # the temp dir name is the test marker: the harness's "a run is active" check skips such processes
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hermes-harness-test.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
 tmp=${tmp%/}; tmp=${tmp//\/\//\/}; ln -s "$ROOT" "$tmp/harness"; H="$tmp/harness"; BIN="$H/bin"

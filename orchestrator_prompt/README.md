@@ -10,7 +10,10 @@ there is no fenced block inside it, so paste all of it.
 2. Start `claude`, then type `/loop` with no interval, so the session sets its own pace.
 3. Paste the contents of `ORCHESTRATOR_PROMPT.md`.
 
-The prompt names `organize_music` and its sandbox; edit those lines for another target repo.
+The prompt is written for `organize_music`. For another target repo, change line 1 (the repo path),
+the sandbox token probe in setup step 3 (line 10) and the gateway restart command
+`hermes -p organize_music gateway restart` (line 11), and the "restart the organize_music Hermes
+gateway" item in the Authority section (line 46).
 
 ## What it does
 
@@ -26,7 +29,8 @@ The prompt names `organize_music` and its sandbox; edit those lines for another 
 
 ## What it may do without asking
 
-It may create, split, supersede and close beads, relaunch runs, and rebase-merge a PR that
-`hermes-review` approved but did not merge. That last permission is stronger than the
-"ask before merging" rule in this repository's `CLAUDE.md`; remove it from the prompt's
-Authority section if you want merges to wait for you.
+It may create, split, supersede and close beads, run `bd dolt pull` and `bd dolt push`, relaunch
+runs, and rebase-merge a PR that `hermes-review` approved but did not merge. The last two are
+stronger than the "Still ask first" rule in this repository's `CLAUDE.md`, which covers merging a
+PR and `bd dolt push`; remove them from the prompt's Authority section (and the "After any bead
+change: `bd dolt push`" line) if you want those steps to wait for you.

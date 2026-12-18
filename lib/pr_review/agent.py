@@ -33,6 +33,7 @@ VERDICT_SCHEMA = {
                 },
             },
         },
+        "notes": {"type": "array", "items": {"type": "string"}},
     },
 }
 

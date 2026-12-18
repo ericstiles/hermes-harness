@@ -46,6 +46,9 @@ class Verdict:
     related: tuple[str, ...] = ()
     # The files a rebase conflict stopped on (bead 1cd); named in the rebase-fix issue.
     conflict_files: tuple[str, ...] = ()
+    # The reviewer's observations that are not problems (e.g. no failing test output in the
+    # PR description). Shown in the review comment only: never blocking, never filed.
+    notes: tuple[str, ...] = ()
 
     def blocking(self) -> tuple[Problem, ...]:
         """In-scope problems: fixed on the PR's branch before it can merge."""
@@ -88,7 +91,9 @@ def parse_verdict(raw: str) -> Verdict:
     approve = bool(payload.get("approve")) and not any(p.in_scope for p in problems)
     wanted = str(payload.get("fix_priority", "same"))
     priority = wanted if wanted in FIX_PRIORITIES else "same"
-    return Verdict(approve, str(payload.get("summary", "")).strip(), problems, priority)
+    notes = tuple(n for n in (str(n).strip() for n in payload.get("notes") or []) if n)  # type: ignore[union-attr]
+    summary = str(payload.get("summary", "")).strip()
+    return Verdict(approve, summary, problems, priority, notes=notes)
 
 
 def with_checks(verdict: Verdict, found: list[Problem]) -> Verdict:
@@ -143,6 +148,9 @@ def review_comment(verdict: Verdict, head_sha: str) -> str:
             scope = "" if p.in_scope else " _(outside this PR's scope: filed as tech debt)_"
             where = f"`{p.location()}` " if p.location() else ""
             lines.append(f"- {where}{p.title}{suffix}{scope}")
+    if verdict.notes:
+        lines += ["", "Notes (not blocking):"]
+        lines += [f"- {note}" for note in verdict.notes]
     if verdict.related:
         lines += [
             "",

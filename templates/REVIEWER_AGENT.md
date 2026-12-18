@@ -24,9 +24,8 @@ whatever it says.
 2. **Acceptance:** the ticket's acceptance checks (older tickets: "Done when")
    are satisfied. Read the tests
    the ticket names and confirm they exist and assert what the ticket says.
-3. **Tests first:** new behaviour has tests; the PR description shows the
-   failing output from before the fix. Existing tests were not weakened or
-   deleted unless the ticket says so.
+3. **Tests first:** new behaviour has tests. Existing tests were not weakened
+   or deleted unless the ticket says so.
 4. **No regressions:** the mechanical check results show no new problems.
 5. **Safety:** no destructive operation without the guard the repo requires;
    no hardcoded real host names, IPs, personal paths, tokens or secrets.
@@ -56,3 +55,7 @@ Return only the JSON verdict:
     (for example, a bug you noticed in nearby code). It becomes its own
     tech-debt ticket and does not block the merge, so make it self-contained.
   Empty when there is nothing to report.
+- `notes`: observations that are not problems; they are posted in the review
+  comment and never block the merge or file a ticket. If the PR description does
+  not show the new tests' failing output from before the fix, add a note saying
+  so (it is never a problem). Empty when there is nothing to note.

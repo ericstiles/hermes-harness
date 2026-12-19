@@ -21,6 +21,17 @@ Must pass before every commit:
 <e.g. ruff check . && ruff format --check . && pytest -q>
 ```
 
+## File limit
+
+Optional. `bin/hermes-file-limit` checks the files matching the globs below, one
+per line, and fails the gate when one grows past its allowed size. Replace the
+placeholder to turn the check on; leave it, or delete this section, and the
+check is skipped.
+
+```
+<e.g. src/**/*.py>
+```
+
 ## Conventions
 
 - <repository-specific rules: layout, naming, migrations, dependencies>

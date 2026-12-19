@@ -204,6 +204,9 @@ if [ -n "$problems" ]; then
 fi
 # Warn (never block, never pull) when the harness checkout itself is stale (lib/freshness.sh).
 hh_harness_freshness "$HARNESS_HOME"
+# Show the configured model (HERMES_ARGS -m/--provider overrides are shown by hermes-run's own banner).
+_m=$(hermes config get model.default 2>/dev/null | tail -n 1); _p=$(hermes config get model.provider 2>/dev/null | tail -n 1)
+echo "model: ${_m:-unknown} | provider: ${_p:-unknown} (from Hermes config; hermes-run's banner and run log show the effective one)"
 # Absolute path to hermes-run so the new tab's shell does not depend on PATH.
 cmd="cd '$REPO_ROOT' && GITHUB_REPO='$GITHUB_REPO' ${TO:+RUN_TIMEOUT='$TO'} '$HARNESS_HOME/bin/hermes-run' $CLEAN$MAX"
 if [ "$DRY" = 1 ]; then echo "DRY RUN: would start in herdr/tmux tab hermes-run: $cmd"; exit 0; fi

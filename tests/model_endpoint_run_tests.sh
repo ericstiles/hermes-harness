@@ -14,3 +14,9 @@ eq "run provider: a HERMES_ARGS --provider override is what the run log records"
   "$(grep '^RUN_PROVIDER: ' "$(mr_log)")" "RUN_PROVIDER: mtplx"
 grep -q '^hermes chat .*--provider mtplx' "$STUB_LOG" \
   && ok "run provider: the override still reaches hermes chat" || bad "run provider: override passed" "$(grep '^hermes chat' "$STUB_LOG")"
+eq "run model: the run log records RUN_MODEL: right after RUN_PROVIDER:" \
+  "$(grep -A1 '^RUN_PROVIDER: ' "$(mr_log)" | grep -c '^RUN_MODEL: .')" 1
+rm -rf "$W/logs"; : > "$STUB_LOG"; rm -f "$STUB_COUNT"
+(export HERMES_ARGS="--model qwen-test"; runit "$BIN/hermes-run" 1 >/dev/null 2>&1)
+eq "run model: a HERMES_ARGS --model override is what the run log records" \
+  "$(grep '^RUN_MODEL: ' "$(mr_log)")" "RUN_MODEL: qwen-test"

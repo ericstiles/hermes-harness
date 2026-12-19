@@ -335,6 +335,8 @@ if ! command -v python3 >/dev/null 2>&1; then echo "skip - hermes-run tests need
   . "$HERE/model_endpoint_run_tests.sh"
   # the harness code changed while the loop ran: stop before the next run and say why (bead eyx)
   . "$HERE/harness_changed_tests.sh"
+  # the quality gate runs after a run opens its PR; a failure resumes the session once (bead 27z)
+  . "$HERE/gate_tests.sh"
   # no remote and no GITHUB_REPO -> clear error
   git -C "$W" remote remove origin
   out=$(runit "$BIN/hermes-run" 1 2>&1); rc=$?

@@ -18,6 +18,8 @@ source_env_if_exists .envrc.local
 # export HERMES_WRAPUP_TIMEOUT=15m       # after a timeout or crash, resume this long to save WIP; 0 = off
 # export HERMES_UNCLAIM_ON_TIMEOUT=1     # after a timeout or crash, release the claim; 0 = keep it
 # export HERMES_RESUME_ON_STOP=1         # resume once when the agent stops mid-issue; 0 = off
+# export HERMES_GATE=1                   # run the repo's quality gate after a PR opens; resume once if it fails; 0 = off
+# export HERMES_GATE_TIMEOUT=30m          # time limit for each gate run
 # export HERMES_CONTINUE_ON_BLOCKED=1    # after RUN_BLOCKED, park the issue and go on; 0 = stop
 # export HERMES_MAX_BLOCKED_IN_A_ROW=2   # this many blocked runs in a row stop the loop
 # export HERMES_ARGS="--provider ollama-launch -m qwen3.8:27b-mlx"  # extra `hermes chat` args (default: Hermes' config)

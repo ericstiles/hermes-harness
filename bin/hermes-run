@@ -50,6 +50,10 @@
 #   HERMES_CONTINUE_ON_BLOCKED=1 after RUN_BLOCKED, park the issue and go on with the next one;
 #                                0 = stop at the first blocked issue and leave beads alone
 #   HERMES_MAX_BLOCKED_IN_A_ROW=2  this many blocked runs in a row stop the loop (1 or more)
+#   HERMES_GATE=1                after a run opens its PR, run the repo's quality gate (the fenced block
+#                                under "## Quality gate" in AGENTS_LOCAL.md) in the sandbox, log
+#                                GATE_RESULT=pass|fail|skipped, and resume the session ONCE if it fails;
+#                                0 disables. HERMES_GATE_TIMEOUT=30m limits each gate run.
 #   HERMES_RESUME_ON_STOP=1      when the agent ends its turn mid-issue (no PR, no
 #                                RUN_BLOCKED/RUN_REQUEUED/NO_READY_WORK: class AGENT_STOPPED),
 #                                resume that same session ONCE; 0 disables
@@ -97,6 +101,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/runtime.sh"
 # shellcheck source=../lib/sandbox.sh
 . "$HARNESS_HOME/lib/sandbox.sh"
+# shellcheck source=../lib/gate.sh
+. "$HARNESS_HOME/lib/gate.sh" # hh_gate_command / hh_gate_run: the quality gate after a PR (bead 27z)
 # shellcheck source=../lib/notes_check.sh
 . "$HARNESS_HOME/lib/notes_check.sh"
 # shellcheck source=../lib/wrapup.sh
@@ -129,6 +135,7 @@ RETRY=${HERMES_RETRY_ON_TIMEOUT:-0}
 UNCLAIM=${HERMES_UNCLAIM_ON_TIMEOUT:-1}
 TIMEOUT_CAP_MIN=${HERMES_TIMEOUT_CAP:-120}; TIMEOUT_CAP_MIN=${TIMEOUT_CAP_MIN%m}
 RESUME_ON_STOP=${HERMES_RESUME_ON_STOP:-1}
+GATE=${HERMES_GATE:-1}; GATE_TIMEOUT=${HERMES_GATE_TIMEOUT:-30m}
 WRAPUP=${HERMES_WRAPUP_TIMEOUT:-15m}
 EXTEND=${HERMES_EXTEND:-20m}
 EXTEND_CAP=${HERMES_EXTEND_CAP:-180m}
@@ -348,6 +355,49 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
 # An OK_DONE run whose bead lost its PR link (in_progress + URL in notes) is NOTES_LOST:
 # hermes-review would refuse the PR and the queue would stall unnoticed. hh_notes_check appends a
 # missing `PR:` line itself and flags other beads that picked the URL up since $iter_start.
+# After an OK_DONE run: run the repo's quality gate in the sandbox. If it fails, resume the session once
+# with the gate's output, then run the gate again. The result never stops the loop: the PR is open and
+# hermes-review has the last word. Logs GATE_RESULT=pass|fail|skipped[: why] (bead 27z).
+# Skipped is printed only; pass and fail go in the log, and RUN_RESULT is written again last (the
+# classifier reads the last RUN_RESULT=, and every log ends with it).
+gate_logged=0
+gate_say() {
+  case $1 in
+    GATE_RESULT=skipped*) echo "$1" ;;
+    *) echo "$1" | tee -a "$log"; gate_logged=1; hh_stamp_line "$1" "$STAMP_ID" >> "$timed" 2>/dev/null || true ;;
+  esac
+}
+gate_check() {
+  gate_logged=0; gate_check_run
+  [ "$gate_logged" != 1 ] || echo "RUN_RESULT=$class" >> "$log"
+  return 0
+}
+gate_check_run() {
+  local cmd gout rc sid prev_log pr
+  if [ "$GATE" != 1 ]; then gate_say "GATE_RESULT=skipped: HERMES_GATE=0"; return 0; fi
+  [ -n "$IMAGE" ] || { gate_say "GATE_RESULT=skipped: terminal.docker_image is not set"; return 0; }
+  cmd=$(hh_gate_command "$REPO_ROOT") || { gate_say "GATE_RESULT=skipped: no quality gate in AGENTS_LOCAL.md"; return 0; }
+  gout="$LOG_DIR/gate-$(date +%Y%m%d-%H%M%S).txt"
+  hh_gate_run "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout"; rc=$?
+  [ "$rc" != 2 ] || { gate_say "GATE_RESULT=skipped: sandbox container not found"; return 0; }
+  [ "$rc" != 0 ] || { gate_say "GATE_RESULT=pass"; return 0; }
+  gate_say "GATE_RESULT=fail (exit $rc; output in ${gout##*/})"
+  sid=$(session_id "$log")
+  [ -n "$sid" ] || { echo "note: no session id in $log; cannot resume for the gate"; return 0; }
+  echo "Quality gate failed (exit $rc); resuming session $sid once with its output."
+  prev_log=$log; stopped_log=$log
+  run_once "$TIMEOUT" "$sid" "$(hh_gate_prompt "$gout" "$rc")"
+  # the PR already exists: as after an AGENT_STOPPED resume, GitHub decides whether the run still counts
+  if [ "$class" != OK_DONE ]; then
+    pr=$(existing_pr "$(claimed_issue "$prev_log")")
+    if [ -n "$pr" ]; then class=OK_DONE; printf 'PR found by hermes-run: %s\nRUN_RESULT=OK_DONE\n' "$pr" >> "$log"
+    else echo "note: the resumed session ended as $class; the PR from $prev_log stays open"; class=OK_DONE; fi
+  fi
+  gout="$LOG_DIR/gate-$(date +%Y%m%d-%H%M%S)-2.txt"
+  hh_gate_run "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout"; rc=$?
+  if [ "$rc" = 0 ]; then gate_say "GATE_RESULT=pass"; else gate_say "GATE_RESULT=fail (exit $rc; output in ${gout##*/})"; fi
+}
+
 notes_check() {
   local claimed out rc
   claimed=$(claimed_issue "$log")
@@ -646,6 +696,7 @@ for i in $(seq 1 "$MAX"); do
       echo "note: no session id in $log; cannot resume"
     fi
   fi
+  [ "$class" != OK_DONE ] || gate_check
   [ "$class" = OK_DONE ] && notes_check
   # only the agent's own RUN_BLOCKED is parked: a refused requeue (below) stops the loop as before
   parked_now=0; park=0; [ "$class" = BLOCKED ] && park=$go_on

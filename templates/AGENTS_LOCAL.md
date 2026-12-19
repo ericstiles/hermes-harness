@@ -23,10 +23,10 @@ Must pass before every commit:
 
 ## File limit
 
-Optional. `bin/hermes-file-limit` checks the files matching the globs below, one
-per line, and fails the gate when one grows past its allowed size. Replace the
-placeholder to turn the check on; leave it, or delete this section, and the
-check is skipped.
+Optional, and not enforced yet: the `bin/hermes-file-limit` checker is still to
+come. Once it exists it will check the files matching the globs below, one per
+line, and report any that grow past their allowed size. Replace the placeholder
+to opt in; leave it, or delete this section, and the check is skipped.
 
 ```
 <e.g. src/**/*.py>

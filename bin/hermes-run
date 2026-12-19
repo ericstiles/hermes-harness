@@ -367,6 +367,8 @@ gate_stamp() { # <line>: into the current log and its timed file, then RUN_RESUL
 gate_say() { echo "$1"; case $1 in GATE_RESULT=skipped:\ nothing*) ;; *) gate_stamp "$1" ;; esac; }
 gate_check() {
   local cmd gout rc sid prev_log pr
+  # "Nothing to do" skips (HERMES_GATE=0, no gate block) only print: a log with no GATE_RESULT= line
+  # means no gate was due. Anomalous skips below are logged, since they hide a gate that should have run.
   if [ "$GATE" != 1 ]; then echo "GATE_RESULT=skipped: nothing to do (HERMES_GATE=0)"; return 0; fi
   [ -n "$IMAGE" ] || { gate_say "GATE_RESULT=skipped: terminal.docker_image is not set"; return 0; }
   cmd=$(hh_gate_command "$REPO_ROOT") || { echo "GATE_RESULT=skipped: nothing to do (no quality gate in AGENTS_LOCAL.md)"; return 0; }
@@ -384,7 +386,8 @@ gate_check() {
   run_once "$TIMEOUT" "$sid" "$(hh_gate_prompt "$gout" "$rc")"
   # The PR already exists, so a resumed run that ends in any other class (BLOCKED, REQUEUED, TIMEOUT, ...)
   # is still counted as OK_DONE when GitHub has the PR, as on the AGENT_STOPPED path. Without one,
-  # the PR from $prev_log stays open and the run still counts as OK_DONE.
+  # the PR from $prev_log stays open and the run still counts as OK_DONE. This drops an agent-reported
+  # RUN_BLOCKED on purpose: the work is already in the PR and the gate result below is what matters.
   if [ "$class" != OK_DONE ]; then
     pr=$(existing_pr "$(claimed_issue "$claim_log")")
     if [ -n "$pr" ]; then class=OK_DONE; printf 'PR found by hermes-run: %s\nRUN_RESULT=OK_DONE\n' "$pr" >> "$log"

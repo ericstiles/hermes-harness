@@ -32,9 +32,13 @@ from typing import NamedTuple
 TIMED_OUT = 124
 _DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 _UNIT = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
-# Hermes tool lines: "  ┊ ✍️  write     /path  0.4s", "  ┊ 🔧 patch  /path", "  ┊ 💻 $  cmd"
-_WRITE = re.compile(r"┊ \S+\s+(?:write|patch)\s+(\S+)")
-_COMMIT = re.compile(r"┊ \S+\s+\$ .*\bgit commit\b")
+# Hermes tool lines come in two formats. Old: "  ┊ ✍️  write     /path  0.4s", "  ┊ 🔧 patch  /path",
+# "  ┊ 💻 $  cmd". Current: "<icon> Write /path  0.6s", "<icon> Patch /path", "<icon> $ cmd" (no
+# "┊", capitalised verb, CR line ends). Both put an icon (a token with a non-ASCII character)
+# first, which keeps prose such as "Please Write /x" or "- write /x" from counting.
+_TOOL = r"^\s*(?:┊\s*)?(?=\S*[^\x00-\x7f])\S+\s+"
+_WRITE = re.compile(_TOOL + r"(?:write|patch)\s+(\S+)", re.IGNORECASE)
+_COMMIT = re.compile(_TOOL + r"\$ .*\bgit commit\b")
 _NOTE = re.compile(r"--append-notes\s+[\"']?PROGRESS:")
 
 

@@ -52,6 +52,34 @@ def test_count_progress_ignores_tmp_scratch_files_reads_and_narration() -> None:
     assert wd.count_progress(log) == 0
 
 
+def test_count_progress_counts_the_current_hermes_line_format() -> None:
+    """Hermes now prints "<icon> Write /path  0.6s": no box-drawing prefix, capitalised verb, CR."""
+    log = "\r\n".join(
+        [
+            "\U0001f4dd Write /workspace/repo/src/db.py  0.4s",
+            "\U0001f527 Patch /workspace/repo/tests/test_db.py  0.3s",
+            "\U0001f4bb $ cd /workspace/repo && git commit -m 'wip'  0.5s",
+            '\U0001f4bb $ bd update x-1 --append-notes "PROGRESS: tests written"  0.3s',
+        ]
+    )
+    assert wd.count_progress(log) == 4
+
+
+def test_count_progress_current_format_still_ignores_tmp_reads_and_prose() -> None:
+    log = "\r\n".join(
+        [
+            "\U0001f4dd Write /tmp/audit_lines.py  0.6s",
+            "\U0001f527 Patch /tmp/probe.py  0.3s",
+            "\U0001f4d6 Read /workspace/repo/src/db.py  0.1s",
+            "\U0001f4bb $ git merge-tree --write-tree HEAD origin/main  0.1s",
+            "Please Write /workspace/repo/notes.md before you go",
+            "- write /workspace/repo/notes.md",
+            "I will git commit it later.",
+        ]
+    )
+    assert wd.count_progress(log) == 0
+
+
 def test_decide_extends_when_there_was_progress() -> None:
     d = wd.decide(progress=3, now=1000, start=0, since=0, extend=1200, cap=10800)
     assert d.deadline == 2200

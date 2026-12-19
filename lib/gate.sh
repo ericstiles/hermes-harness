@@ -5,7 +5,8 @@
 
 # hh_gate_command <repo-root> -> the gate command on stdout: the first fenced block under
 # "## Quality gate" in AGENTS_LOCAL.md, comment and blank lines dropped. Exit 1 when there is no
-# such file or block, or the block is still the template placeholder (starts with "<").
+# such file or block, or the block is still the template placeholder (starts with "<"). Only ``` fences
+# are recognised, not ~~~.
 hh_gate_command() {
   local f="$1/AGENTS_LOCAL.md" cmd
   [ -r "$f" ] || return 1
@@ -19,11 +20,17 @@ hh_gate_command() {
   printf '%s\n' "$cmd"
 }
 
-# hh_gate_run <image> <repo-name> <command> <limit> <outfile> -> the gate's exit status; 2 when no
-# single sandbox container is found (then nothing ran), 124 when it ran past <limit>.
+# hh_gate_run <image> <repo-name> <command> <limit> <outfile> -> the gate's exit status; 2 when it
+# could not run at all (no single sandbox container, one that will not start, no clone of the repo in
+# it), so the caller skips instead of mistaking docker's error for a failing gate; 124 when it ran
+# past <limit>.
 hh_gate_run() {
   local c
-  c=$(hh_sandbox_container "$1") || return 2
+  c=$(hh_sandbox_container "$1" 2>/dev/null) || return 2
+  if [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" != true ]; then
+    docker start "$c" >/dev/null 2>&1 || return 2
+  fi
+  docker exec "$c" test -d "/workspace/$2/.git" >/dev/null 2>&1 || return 2
   python3 "$WATCHDOG" --limit "$4" --extend 0 --grace 2s --log /dev/null -- \
     docker exec -w "/workspace/$2" "$c" bash -lc "$3" > "$5" 2>&1
 }

@@ -364,13 +364,20 @@ agents_text=$(tr '\n' ' ' < "$ROOT/AGENTS.md" | tr -s ' ')
 say "$agents_text" | grep -qF 'Run only the tests for the code you changed while iterating' \
   && say "$agents_text" | grep -qF 'the full quality gate once, at the end' \
   && ok "docs: AGENTS.md says narrow tests while iterating and the full gate once" || bad "docs: AGENTS.md narrow tests" "missing"
-grep -q 'reasoning_effort' "$ROOT/README.md" \
-  && ok "docs: README suggests a lower reasoning_effort for mechanical beads" || bad "docs: README reasoning_effort" "missing"
+short_runs=$(awk '/^## Keeping runs short$/{f=1;next} /^## /{f=0} f' "$ROOT/README.md" | tr '\n' ' ' | tr -s ' ')
+say "$short_runs" | grep -q 'reasoning_effort' \
+  && ok "docs: README Keeping runs short suggests a lower reasoning_effort for mechanical beads" || bad "docs: README reasoning_effort" "missing from that section"
+say "$short_runs" | grep -qi 'medium. today' \
+  && bad "docs: README states the current reasoning_effort" "says it is medium today; the repo cannot confirm that" \
+  || ok "docs: README does not claim the current reasoning_effort value"
 # --- the AGENTS_LOCAL.md stub seeds the opt-in "## File limit" section, as a placeholder = not configured (bead 5z7) ---
 tpl="$ROOT/templates/AGENTS_LOCAL.md"
 grep -qx '## File limit' "$tpl" \
   && awk '/^## File limit$/{f=1;next} /^## /{f=0} f && /^<.*>$/{found=1} END{exit !found}' "$tpl" \
   && ok "template: AGENTS_LOCAL.md seeds a File limit section holding a <placeholder> glob" || bad "template: File limit section" "missing or not a placeholder"
+grep -q 'fails the gate' "$tpl" \
+  && bad "template: File limit text" "says the checker fails the gate, but bin/hermes-file-limit is not built yet" \
+  || ok "template: File limit text does not promise a checker that does not exist yet"
 # --- hermes-status --pull / HERMES_STATUS_PULL: beads pulled before the snapshot; runs standalone too ---
 child_tests "status-pull" "$HERE/status_pull_tests.sh"
 # --- hermes-review: CLI wrapper + Python unit tests (pytest via uv; skipped without uv) ---

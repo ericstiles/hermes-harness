@@ -6,7 +6,7 @@ on the **current directory's git repo** (or `HERMES_REPO`), never on their own f
 
 | Command | What it does |
 |---|---|
-| `hermes-run [N]` | Work up to N beads issues, one Hermes run each; classify every run; release stale claims after a timeout; after a run opens its PR, run the repo's quality gate in the sandbox and resume the session once if it fails (`HERMES_GATE=0` turns that off, `HERMES_GATE_TIMEOUT` limits it, default 30m; the result is the log's `GATE_RESULT=` line; the gate's output is kept in `logs/gate-*.txt`) |
+| `hermes-run [N]` | Work up to N beads issues, one Hermes run each; classify every run; release stale claims after a timeout; after a run opens its PR, run the repo's quality gate in the sandbox and resume the session once if it fails (`HERMES_GATE=0` turns that off, `HERMES_GATE_TIMEOUT` limits it, default 30m; the result is the log's `GATE_RESULT=` line, and no such line means nothing was due: `HERMES_GATE=0` or no gate in `AGENTS_LOCAL.md`; the gate's output is kept in `logs/gate-*.txt`) |
 | `hermes-setup` | Copy the baseline files (shared `AGENTS.md` and the two `docs/AGENTS_*.md` it points to, `AGENTS_LOCAL.md` stub, `CLAUDE.md` block, `.gitignore` lines) into a target repo; `--check` reports drift. Never touches an existing `AGENTS_LOCAL.md` |
 | `hermes-launch` | Start `hermes-run` in a herdr tab (tmux fallback); refuses if a run is active, `GH_TOKEN` is unset or Docker does not answer; warns (never pulls) when the harness checkout is behind `origin/main`, off `main` or dirty (`HERMES_FRESHNESS_CHECK=0` skips, `HERMES_FRESHNESS_TIMEOUT` 10s) |
 | `hermes-status [--tests]` | Read-only snapshot: origin/main, PRs, beads (with the ready issues waiting on you), active run, newest log |
@@ -220,6 +220,6 @@ wall time divided by turns, not measured per turn). Fewer turns is the cheapest 
 
 - File beads that name their files, tests and exact gate command (`docs/AGENTS_NEW_ISSUE.md`).
 - Hermes runs narrow tests while iterating and the full gate once at the end (`AGENTS.md`, step 6).
-- For purely mechanical beads, a lower `reasoning_effort` in the Hermes config (it is `medium`
-  today) may cut turns. This is a suggestion; it is not tested here, and the setting lives in
+- For purely mechanical beads, a lower `reasoning_effort` in the Hermes config (it was `medium`
+  when this was written) may cut turns. This is a suggestion; it is not tested here, and the setting lives in
   the Hermes config, not in this repository.

@@ -212,3 +212,14 @@ After each run `hermes-run` prints `RUN_TIME start= end= elapsed= issue=`, and o
 ## Tests
 `tests/run_tests.sh` builds a throwaway target repo with stubbed `hermes`/`bd`/`docker`. No network, no real agents.
 It also runs the `hermes-review` unit tests in `tests/py` with pytest via `uv` (skipped if `uv` is missing).
+
+## Keeping runs short
+
+Most of a run is model time, not tool time (about 2.5 minutes per turn on the local model:
+wall time divided by turns, not measured per turn). Fewer turns is the cheapest speed-up:
+
+- File beads that name their files, tests and exact gate command (`docs/AGENTS_NEW_ISSUE.md`).
+- Hermes runs narrow tests while iterating and the full gate once at the end (`AGENTS.md`, step 6).
+- For purely mechanical beads, a lower `reasoning_effort` in the Hermes config (it is `medium`
+  today) may cut turns. This is a suggestion; it is not tested here, and the setting lives in
+  the Hermes config, not in this repository.

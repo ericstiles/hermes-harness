@@ -354,6 +354,16 @@ child_tests requeue "$HERE/requeue_tests.sh"
 child_tests "exclude-labels" "$HERE/exclude_labels_tests.sh"
 # --- a blocked issue is parked and the loop goes on (bead yiv); runs standalone too ---
 child_tests "blocked-continue" "$HERE/blocked_continue_tests.sh"
+# --- the issue template and the runbook cut turns: name the gate command, narrow tests while iterating (bead uwy) ---
+issue_text=$(tr '\n' ' ' < "$ROOT/docs/AGENTS_NEW_ISSUE.md" | tr -s ' ')
+say "$issue_text" | grep -qF 'exact quality-gate command' \
+  && ok "docs: AGENTS_NEW_ISSUE.md tells the filer to name the exact gate command" || bad "docs: AGENTS_NEW_ISSUE.md gate command" "missing"
+agents_text=$(tr '\n' ' ' < "$ROOT/AGENTS.md" | tr -s ' ')
+say "$agents_text" | grep -qF 'Run only the tests for the code you changed while iterating' \
+  && say "$agents_text" | grep -qF 'the full quality gate once, at the end' \
+  && ok "docs: AGENTS.md says narrow tests while iterating and the full gate once" || bad "docs: AGENTS.md narrow tests" "missing"
+grep -q 'reasoning_effort' "$ROOT/README.md" \
+  && ok "docs: README suggests a lower reasoning_effort for mechanical beads" || bad "docs: README reasoning_effort" "missing"
 # --- hermes-status --pull / HERMES_STATUS_PULL: beads pulled before the snapshot; runs standalone too ---
 child_tests "status-pull" "$HERE/status_pull_tests.sh"
 # --- hermes-review: CLI wrapper + Python unit tests (pytest via uv; skipped without uv) ---

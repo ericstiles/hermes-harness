@@ -59,6 +59,8 @@ For unattended runs only.
    issue (blocker step, `environment`, with the git error).
 6. **Test first:** write the tests, see them fail, then write the code. Changes
    with no behavior to test (docs, config) need no new test.
+   Run only the tests for the code you changed while iterating, and run the full
+   quality gate once, at the end (step 7).
 7. **Quality gate:** run the one in `AGENTS_LOCAL.md`. It must pass. After 3
    failed fix attempts, block the issue (blocker step): `environment` if the
    failure is outside your change, otherwise `requirements`.

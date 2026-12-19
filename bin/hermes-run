@@ -321,6 +321,7 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
     [ -z "$why" ] || printf '%s\n' "$why"
     [ -z "$beads" ] || printf '%s\n' "$beads"
     printf 'RUN_PROVIDER: %s\n' "${PROVIDER:-unknown}"
+    printf 'RUN_MODEL: %s\n' "${MODEL:-unknown}"
     python3 -u "$WATCHDOG" --limit "$1" --extend "$extend" --cap "$cap" --log "$log" -- \
       hermes chat --pass-session-id ${resume[@]+"${resume[@]}"} ${HERMES_ARGS:-} -q "$prompt" 2>&1; } \
     | tee "$log" 2>"$tee_err" | python3 -u "$HARNESS_HOME/lib/tsfilter.py" --log "$timed" --id "$STAMP_ID"

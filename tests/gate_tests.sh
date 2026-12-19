@@ -20,9 +20,10 @@ cat > "$tmp/bin/docker" <<'S'
 echo "docker $*" >> "${STUB_LOG:-/dev/null}"
 case "$1" in
   ps) printf '%s\n' abc123; exit 0 ;;
-  inspect) echo true; exit 0 ;;
+  inspect) echo "${STUB_RUNNING:-true}"; exit 0 ;;
   exec)
     case "$*" in
+      *"test -d"*) [ "${STUB_WS:-1}" = 1 ]; exit $? ;;
       *"-w /workspace/"*)
         n=$(cat "$STUB_COUNT.gate" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_COUNT.gate"
         [ "$n" -ge 2 ] && rc=${STUB_GATE_RC_2:-${STUB_GATE_RC:-0}} || rc=${STUB_GATE_RC:-0}
@@ -67,4 +68,33 @@ printf '%s\n' '## Quality gate' '```bash' 'make check' '```' > "$W/AGENTS_LOCAL.
 gate_run STUB_GATE_RC=1 HERMES_GATE=0
 [ "$(grep -c '^hermes chat' "$STUB_LOG")" = 1 ] && say "$out" | grep -q '^GATE_RESULT=skipped' && ! grep -q 'bash -lc' "$STUB_LOG" \
   && ok "gate: HERMES_GATE=0 turns it off" || bad "gate: off" "$(say "$out" | grep GATE)"
+printf '%s\n' '## Quality gate' '```bash' 'make check' '```' > "$W/AGENTS_LOCAL.md"
+
+# every log ends with RUN_RESULT=, the first log of a gate resume too (the failure is written before the resume)
+gate_run STUB_GATE_RC=1 STUB_GATE_RC_2=0
+bad_end=0
+for f in "$W"/logs/run-*.log; do [ "$(tail -n 1 "$f" | cut -c1-11)" = "RUN_RESULT=" ] || bad_end=$((bad_end + 1)); done
+for f in "$W"/logs/run-*.timed.txt; do tail -n 1 "$f" | grep -q 'RUN_RESULT=' || bad_end=$((bad_end + 1)); done
+[ "$bad_end" = 0 ] && ok "gate: every run log and timed log still ends with RUN_RESULT=, the first one of a gate resume too" \
+  || bad "gate: logs end with RUN_RESULT" "$bad_end $(tail -n 2 "$W"/logs/run-*.log | cut -c1-60)"
+
+# no running clone: the gate is skipped and LOGGED, and no session is resumed for docker's error
+gate_run STUB_GATE_RC=1 STUB_WS=0
+[ "$(grep -c '^hermes chat' "$STUB_LOG")" = 1 ] && grep -q '^GATE_RESULT=skipped: the sandbox has no running container' "$W"/logs/run-*.log \
+  && [ "$(tail -n 1 "$W"/logs/run-*.log | cut -c1-11)" != "" ] && ! grep -q 'bash -lc' "$STUB_LOG" \
+  && ok "gate: no clone in the sandbox logs GATE_RESULT=skipped and resumes nothing" || bad "gate: no clone" "$(grep -c '^hermes chat' "$STUB_LOG") $(grep GATE "$W"/logs/run-*.log)"
+
+# a stopped sandbox container is started, as --clean does, and the gate runs
+gate_run STUB_GATE_RC=0 STUB_RUNNING=false
+grep -q '^docker start abc123' "$STUB_LOG" && say "$out" | grep -q '^GATE_RESULT=pass$' \
+  && ok "gate: a stopped sandbox container is started and the gate runs" || bad "gate: stopped container" "$(grep docker "$STUB_LOG" | head -5)"
+
+# AGENT_STOPPED, resumed to a PR, then a failing gate: the claim in the FIRST log still reaches notes_check
+rm -rf "$W/logs"; : > "$STUB_LOG"; rm -f "$STUB_COUNT" "$STUB_COUNT.gate"
+# the resumed sessions' logs hold no claim of their own (a resume does not claim again): strip it from the fixture
+sed '/--claim/d' "$FX/ok_done.log" > "$tmp/ok_done_resumed.log"
+out=$(runit env STUB_GATE_RC=1 STUB_GATE_RC_2=0 STUB_FIXTURE="$FX/agent_stopped.log" STUB_FIXTURE_2="$tmp/ok_done_resumed.log" "$BIN/hermes-run" 1 2>&1); rc=$?
+[ "$(grep -c '^hermes chat' "$STUB_LOG")" = 3 ] && [ $rc -eq 0 ] && grep -q '^bd show organize_music-6ut.10' "$STUB_LOG" \
+  && ok "gate: after an AGENT_STOPPED resume and a failing gate, the run is OK_DONE and the claimed bead is still checked" \
+  || bad "gate: agent_stopped then gate" "$rc $(grep -c '^hermes chat' "$STUB_LOG") $(grep '^bd show' "$STUB_LOG" | head -3) $(say "$out" | tail -4)"
 rm -f "$W/AGENTS_LOCAL.md"

@@ -6,7 +6,7 @@ on the **current directory's git repo** (or `HERMES_REPO`), never on their own f
 
 | Command | What it does |
 |---|---|
-| `hermes-run [N]` | Work up to N beads issues, one Hermes run each; classify every run; release stale claims after a timeout; after a run opens its PR, run the repo's quality gate in the sandbox and resume the session once if it fails (`HERMES_GATE=0` turns that off, `HERMES_GATE_TIMEOUT` limits it, default 30m; the result is the log's `GATE_RESULT=` line) |
+| `hermes-run [N]` | Work up to N beads issues, one Hermes run each; classify every run; release stale claims after a timeout; after a run opens its PR, run the repo's quality gate in the sandbox and resume the session once if it fails (`HERMES_GATE=0` turns that off, `HERMES_GATE_TIMEOUT` limits it, default 30m; the result is the log's `GATE_RESULT=` line; the gate's output is kept in `logs/gate-*.txt`) |
 | `hermes-setup` | Copy the baseline files (shared `AGENTS.md` and the two `docs/AGENTS_*.md` it points to, `AGENTS_LOCAL.md` stub, `CLAUDE.md` block, `.gitignore` lines) into a target repo; `--check` reports drift. Never touches an existing `AGENTS_LOCAL.md` |
 | `hermes-launch` | Start `hermes-run` in a herdr tab (tmux fallback); refuses if a run is active, `GH_TOKEN` is unset or Docker does not answer; warns (never pulls) when the harness checkout is behind `origin/main`, off `main` or dirty (`HERMES_FRESHNESS_CHECK=0` skips, `HERMES_FRESHNESS_TIMEOUT` 10s) |
 | `hermes-status [--tests]` | Read-only snapshot: origin/main, PRs, beads (with the ready issues waiting on you), active run, newest log |

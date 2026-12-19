@@ -357,45 +357,43 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
 # missing `PR:` line itself and flags other beads that picked the URL up since $iter_start.
 # After an OK_DONE run: run the repo's quality gate in the sandbox. If it fails, resume the session once
 # with the gate's output, then run the gate again. The result never stops the loop: the PR is open and
-# hermes-review has the last word. Logs GATE_RESULT=pass|fail|skipped[: why] (bead 27z).
-# Skipped is printed only; pass and fail go in the log, and RUN_RESULT is written again last (the
-# classifier reads the last RUN_RESULT=, and every log ends with it).
-gate_logged=0
-gate_say() {
-  case $1 in
-    GATE_RESULT=skipped*) echo "$1" ;;
-    *) echo "$1" | tee -a "$log"; gate_logged=1; hh_stamp_line "$1" "$STAMP_ID" >> "$timed" 2>/dev/null || true ;;
-  esac
+# hermes-review has the last word. Logs GATE_RESULT=pass|fail, and skipped when the gate could not run
+# (no sandbox, no clone); a repo with no gate block, or HERMES_GATE=0, only prints skipped (bead 27z).
+# Every log still ends with RUN_RESULT=: it is written again after the GATE_RESULT lines.
+gate_stamp() { # <line>: into the current log and its timed file, then RUN_RESULT again, last
+  echo "$1" >> "$log"; hh_stamp_line "$1" "$STAMP_ID" >> "$timed" 2>/dev/null || true
+  echo "RUN_RESULT=$class" >> "$log"; hh_stamp_line "RUN_RESULT=$class" "$STAMP_ID" >> "$timed" 2>/dev/null || true
 }
+gate_say() { echo "$1"; case $1 in GATE_RESULT=skipped:\ nothing*) ;; *) gate_stamp "$1" ;; esac; }
 gate_check() {
-  gate_logged=0; gate_check_run
-  [ "$gate_logged" != 1 ] || echo "RUN_RESULT=$class" >> "$log"
-  return 0
-}
-gate_check_run() {
   local cmd gout rc sid prev_log pr
-  if [ "$GATE" != 1 ]; then gate_say "GATE_RESULT=skipped: HERMES_GATE=0"; return 0; fi
+  if [ "$GATE" != 1 ]; then echo "GATE_RESULT=skipped: nothing to do (HERMES_GATE=0)"; return 0; fi
   [ -n "$IMAGE" ] || { gate_say "GATE_RESULT=skipped: terminal.docker_image is not set"; return 0; }
-  cmd=$(hh_gate_command "$REPO_ROOT") || { gate_say "GATE_RESULT=skipped: no quality gate in AGENTS_LOCAL.md"; return 0; }
+  cmd=$(hh_gate_command "$REPO_ROOT") || { echo "GATE_RESULT=skipped: nothing to do (no quality gate in AGENTS_LOCAL.md)"; return 0; }
   gout="$LOG_DIR/gate-$(date +%Y%m%d-%H%M%S).txt"
   hh_gate_run "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout"; rc=$?
-  [ "$rc" != 2 ] || { gate_say "GATE_RESULT=skipped: sandbox container not found"; return 0; }
+  [ "$rc" != 2 ] || { gate_say "GATE_RESULT=skipped: the sandbox has no running container with a clone of $NAME"; return 0; }
   [ "$rc" != 0 ] || { gate_say "GATE_RESULT=pass"; return 0; }
   gate_say "GATE_RESULT=fail (exit $rc; output in ${gout##*/})"
   sid=$(session_id "$log")
   [ -n "$sid" ] || { echo "note: no session id in $log; cannot resume for the gate"; return 0; }
   echo "Quality gate failed (exit $rc); resuming session $sid once with its output."
-  prev_log=$log; stopped_log=$log
+  prev_log=$log
+  # notes_check reads the claim from the first log of the run (claim_log), as after an AGENT_STOPPED resume
+  [ -n "$stopped_log" ] || stopped_log=$claim_log
   run_once "$TIMEOUT" "$sid" "$(hh_gate_prompt "$gout" "$rc")"
-  # the PR already exists: as after an AGENT_STOPPED resume, GitHub decides whether the run still counts
+  # The PR already exists, so a resumed run that ends in any other class (BLOCKED, REQUEUED, TIMEOUT, ...)
+  # is still counted as OK_DONE when GitHub has the PR, as on the AGENT_STOPPED path. Without one,
+  # the PR from $prev_log stays open and the run still counts as OK_DONE.
   if [ "$class" != OK_DONE ]; then
-    pr=$(existing_pr "$(claimed_issue "$prev_log")")
+    pr=$(existing_pr "$(claimed_issue "$claim_log")")
     if [ -n "$pr" ]; then class=OK_DONE; printf 'PR found by hermes-run: %s\nRUN_RESULT=OK_DONE\n' "$pr" >> "$log"
-    else echo "note: the resumed session ended as $class; the PR from $prev_log stays open"; class=OK_DONE; fi
+    else echo "note: the resumed session ended as $class; the PR from $prev_log stays open"; class=OK_DONE; echo "RUN_RESULT=OK_DONE" >> "$log"; fi
   fi
   gout="$LOG_DIR/gate-$(date +%Y%m%d-%H%M%S)-2.txt"
   hh_gate_run "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout"; rc=$?
   if [ "$rc" = 0 ]; then gate_say "GATE_RESULT=pass"; else gate_say "GATE_RESULT=fail (exit $rc; output in ${gout##*/})"; fi
+  return 0
 }
 
 notes_check() {

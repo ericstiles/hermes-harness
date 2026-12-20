@@ -360,6 +360,7 @@ child_tests "exclude-labels" "$HERE/exclude_labels_tests.sh"
 child_tests "blocked-continue" "$HERE/blocked_continue_tests.sh"
 # --- the opening (sync, claim, branch) is done by hermes-run before Hermes starts (bead vv3) ---
 child_tests "opening" "$HERE/opening_tests.sh"
+child_tests "copy-prompt" "$HERE/copy_prompt_tests.sh"
 # --- the issue template and the runbook cut turns: name the gate command, narrow tests while iterating (bead uwy) ---
 issue_text=$(tr '\n' ' ' < "$ROOT/docs/AGENTS_NEW_ISSUE.md" | tr -s ' ')
 say "$issue_text" | grep -qF 'exact quality-gate command' \

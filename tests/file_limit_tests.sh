@@ -88,3 +88,12 @@ d=$(fl_repo stdin); fl_base "$d"; lines 250 > "$d/src/a.py"; fl_commit "$d"
 out=$(cd "$d" && bash -s < "$BIN/hermes-file-limit" 2>&1); rc=$?
 [ $rc -eq 1 ] && say "$out" | grep -q 'src/a.py: 250 lines, max allowed 200' \
   && ok "file limit: the script works when piped to bash -s" || bad "file limit: stdin" "$rc $out"
+
+# --- a git diff that fails is reported, not read as "no violations" (bead a6l) ---
+mkdir -p "$FL/gitfail"
+printf '#!/bin/sh\nreal=%s\n[ "$1" = diff ] && { echo "fatal: simulated diff failure" >&2; exit 128; }\nexec "$real" "$@"\n' "$(command -v git)" > "$FL/gitfail/git"
+chmod +x "$FL/gitfail/git"
+d=$(fl_repo difffail); fl_base "$d"; lines 900 > "$d/src/a.py"; fl_commit "$d"
+out=$(cd "$d" && PATH="$FL/gitfail:$PATH" "$BIN/hermes-file-limit" 2>&1); rc=$?
+[ $rc -eq 2 ] && say "$out" | grep -q '^hermes-file-limit: git diff failed' \
+  && ok "file limit: a failing git diff exits 2 with a message, never a silent pass" || bad "file limit: diff failure" "$rc $out"

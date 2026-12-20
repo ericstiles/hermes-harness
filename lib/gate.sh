@@ -37,6 +37,8 @@ hh_gate_run() {
 
 # hh_filelimit_enabled <repo-root>: 0 when AGENTS_LOCAL.md has a "## File limit" section with at least one
 # glob (a line starting with "<" is the template placeholder). Mirrors bin/hermes-file-limit.
+HH_FILELIMIT_TIMEOUT=5m # a few git calls; a hung docker exec must not hang the loop (exit 124 = could not run)
+
 hh_filelimit_enabled() {
   [ -r "$1/AGENTS_LOCAL.md" ] || return 1
   awk '
@@ -60,7 +62,8 @@ hh_gate_all() {
     {
       printf '== hermes-file-limit\n'
       if [ -n "$c" ]; then
-        docker exec -i -w "/workspace/$2" "$c" bash -s -- . < "$HARNESS_HOME/bin/hermes-file-limit" 2>&1; flrc=$?
+        python3 "$WATCHDOG" --limit "$HH_FILELIMIT_TIMEOUT" --extend 0 --grace 2s --log /dev/null -- \
+          docker exec -i -w "/workspace/$2" "$c" bash -s -- . < "$HARNESS_HOME/bin/hermes-file-limit" 2>&1; flrc=$?
       else flrc=125; fi
       case $flrc in
         0 | 1) ;;

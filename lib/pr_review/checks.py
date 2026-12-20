@@ -6,8 +6,10 @@ Configured by an optional `hermes-review.json` at the target repo root:
                  "parser": "pytest"}],
      "instructions": "docs/REVIEWER_AGENT.md"}
 
-`{python}` is the repo's `.venv/bin/python` when present, else `python3`. Without a config,
-a repo with `pyproject.toml` gets pytest + ruff check + ruff format; any other repo gets no
+`{python}` is the repo's `.venv/bin/python` when present, else `python3`. A repo whose
+AGENTS_LOCAL.md has a `## File limit` section also gets the `file-limit` check
+(bin/hermes-file-limit, parser `lines`). Without a config, a repo with `pyproject.toml` gets
+pytest + ruff check + ruff format; any other repo gets no
 mechanical checks (the reviewer agent still reviews the diff).
 """
 
@@ -32,6 +34,35 @@ _DEFAULT_PYTHON_CHECKS = (
         "ruff-format",
     ),
 )
+
+
+FILE_LIMIT = "file-limit"
+
+
+def file_limit_enabled(repo: Path) -> bool:
+    """True when AGENTS_LOCAL.md has a `## File limit` section with a glob.
+
+    Mirrors bin/hermes-file-limit and lib/gate.sh hh_filelimit_enabled: the first fenced block
+    under the heading; blank lines, `#` comments and lines starting with `<` (the template
+    placeholder) do not count.
+    """
+    try:
+        text = (repo / "AGENTS_LOCAL.md").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    in_section = in_block = False
+    for line in text.splitlines():
+        if line.startswith("## File limit"):
+            in_section, in_block = True, False
+        elif in_section and line.startswith("## "):
+            break
+        elif in_section and line.startswith("```"):
+            if in_block:
+                break
+            in_block = True
+        elif in_block and line.strip() and not line.lstrip().startswith(("#", "<")):
+            return True
+    return False
 
 
 class ConfigError(ValueError):
@@ -83,6 +114,9 @@ def load_config(repo: Path, harness_home: Path) -> ReviewConfig:
                        for n, cmd, p in _DEFAULT_PYTHON_CHECKS)  # fmt: skip
     else:
         checks = ()
+    if file_limit_enabled(repo) and all(c.name != FILE_LIMIT for c in checks):
+        script = str(harness_home / "bin" / "hermes-file-limit")
+        checks += (Check(FILE_LIMIT, (script, "."), "lines"),)
     if data.get("instructions"):
         instructions = repo / str(data["instructions"])
     elif (repo / "docs" / "REVIEWER_AGENT.md").is_file():

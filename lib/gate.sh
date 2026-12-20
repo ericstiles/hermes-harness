@@ -35,6 +35,43 @@ hh_gate_run() {
     docker exec -w "/workspace/$2" "$c" bash -lc "$3" > "$5" 2>&1
 }
 
+# hh_filelimit_enabled <repo-root>: 0 when AGENTS_LOCAL.md has a "## File limit" section with at least one
+# glob (a line starting with "<" is the template placeholder). Mirrors bin/hermes-file-limit.
+hh_filelimit_enabled() {
+  [ -r "$1/AGENTS_LOCAL.md" ] || return 1
+  awk '
+    /^## File limit/ { s = 1; next }
+    s && /^## /      { exit }
+    s && /^```/      { if (inb) exit; inb = 1; next }
+    s && inb && $0 !~ /^[[:space:]]*(#|<|$)/ { found = 1 }
+    END { exit !found }' "$1/AGENTS_LOCAL.md"
+}
+
+# hh_gate_all <image> <repo-name> <command> <limit> <outfile> <repo-root> -> the gate's exit status, else 1 when
+# the file limit (bin/hermes-file-limit, piped into the sandbox clone) reports a violation; 2 when the
+# gate could not run. Both outputs go to <outfile>. A file-limit check that cannot run is noted there
+# and does not fail the gate. Only for a repo whose AGENTS_LOCAL.md opts in (hh_filelimit_enabled).
+hh_gate_all() {
+  local rc c flrc=0
+  hh_gate_run "$1" "$2" "$3" "$4" "$5"; rc=$?
+  [ "$rc" != 2 ] || return 2
+  if hh_filelimit_enabled "$6"; then
+    c=$(hh_sandbox_container "$1" 2>/dev/null) || c=""
+    {
+      printf '== hermes-file-limit\n'
+      if [ -n "$c" ]; then
+        docker exec -i -w "/workspace/$2" "$c" bash -s -- . < "$HARNESS_HOME/bin/hermes-file-limit" 2>&1; flrc=$?
+      else flrc=125; fi
+      case $flrc in
+        0 | 1) ;;
+        *) printf 'file limit: could not run (exit %s); not counted\n' "$flrc"; flrc=0 ;;
+      esac
+    } >> "$5"
+  fi
+  [ "$rc" != 0 ] || rc=$flrc
+  return "$rc"
+}
+
 # hh_gate_prompt <outfile> <exit status> -> the prompt that resumes a session whose PR fails the gate.
 hh_gate_prompt() {
   printf '%s' "No human is present; never ask a question. Your PR is open, but the repository's quality gate fails (exit $2). \

@@ -403,7 +403,7 @@ gate_check() {
   [ -n "$IMAGE" ] || { gate_say "GATE_RESULT=skipped: terminal.docker_image is not set"; return 0; }
   cmd=$(hh_gate_command "$REPO_ROOT") || { echo "GATE_RESULT=skipped: nothing to do (no quality gate in AGENTS_LOCAL.md)"; return 0; }
   gout="$LOG_DIR/gate-$(date +%Y%m%d-%H%M%S).txt"
-  hh_gate_run "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout"; rc=$?
+  hh_gate_all "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout" "$REPO_ROOT"; rc=$?
   [ "$rc" != 2 ] || { gate_say "GATE_RESULT=skipped: the sandbox has no running container with a clone of $NAME"; return 0; }
   [ "$rc" != 0 ] || { gate_say "GATE_RESULT=pass"; return 0; }
   gate_say "GATE_RESULT=fail (exit $rc; output in ${gout##*/})"
@@ -424,7 +424,7 @@ gate_check() {
     else echo "note: the resumed session ended as $class; the PR from $prev_log stays open"; class=OK_DONE; echo "RUN_RESULT=OK_DONE" >> "$log"; fi
   fi
   gout="$LOG_DIR/gate-$(date +%Y%m%d-%H%M%S)-2.txt"
-  hh_gate_run "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout"; rc=$?
+  hh_gate_all "$IMAGE" "$NAME" "$cmd" "$GATE_TIMEOUT" "$gout" "$REPO_ROOT"; rc=$?
   if [ "$rc" = 0 ]; then gate_say "GATE_RESULT=pass"; else gate_say "GATE_RESULT=fail (exit $rc; output in ${gout##*/})"; fi
   return 0
 }

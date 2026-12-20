@@ -10,10 +10,10 @@ there is no fenced block inside it, so paste all of it.
 2. Start `claude`, then type `/loop` with no interval, so the session sets its own pace.
 3. Paste the contents of `ORCHESTRATOR_PROMPT.md`.
 
-The prompt is written for `organize_music`. For another target repo, change line 1 (the repo path),
-the sandbox token probe in setup step 3 (line 10) and the gateway restart command
-`hermes -p organize_music gateway restart` (line 11), and the "restart the organize_music Hermes
-gateway" item in the Authority section (line 46).
+The prompt is written for `organize_music`. For another target repo, change the repo path on the
+first line of `ORCHESTRATOR_PROMPT.md`, the sandbox token probe in setup step 3, the gateway restart
+command `hermes -p organize_music gateway restart`, and the "restart the organize_music Hermes
+gateway" item in the Authority section. Find them by that text, not by line number.
 
 ## What it does
 

@@ -221,5 +221,5 @@ wall time divided by turns, not measured per turn). Fewer turns is the cheapest 
 - File beads that name their files, tests and exact gate command (`docs/AGENTS_NEW_ISSUE.md`).
 - Hermes runs narrow tests while iterating and the full gate once at the end (`AGENTS.md`, step 6).
 - For purely mechanical beads, a lower `reasoning_effort` in the Hermes config (it was `medium`
-  when this was written) may cut turns. This is a suggestion; it is not tested here, and the setting lives in
-  the Hermes config, not in this repository.
+  when this was written) may cut turns. This is a suggestion; it is not tested here, and the
+  setting lives in the Hermes config, not in this repository.

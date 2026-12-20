@@ -704,7 +704,8 @@ for i in $(seq 1 "$MAX"); do
     else
       unclaim_stale "$log"
       echo "Timed out; retrying the issue once with ${bigger}m (no session found to resume)."
-      # the claim was just released, so this fresh run does its own opening and claim
+      # the claim was just released and the wrapper does not run the opening again: this fresh run gets the
+      # plain named prompt, so the agent claims and branches itself
       opening_log=""; [ -z "$run_pick" ] || iter_prompt=$(named_prompt "$run_pick")
       run_once "${bigger}m"; claim_log=$log
     fi

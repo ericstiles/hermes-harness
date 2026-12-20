@@ -69,3 +69,12 @@ say "$out" | grep -q '^NEXT=curl -sf --max-time 10 http://127.0.0.1:11434/api/ta
 out=$(cd "$W" && me env HERMES_LOG_DIR="$ME/logs" "$BIN/hermes-supervise" "$ME/logs/run-1.log")
 say "$out" | grep -q '^ACTION=ASK_HUMAN$' && say "$out" | grep -q '^WHY=.*mtplx' && ! say "$out" | grep -q '^NEXT=' \
   && ok "supervise MODEL_API_ERROR: unresolvable endpoint asks the human" || bad "supervise unresolvable endpoint" "$out"
+
+# --- hermes-launch prints the configured model; an unset key shows "unknown", never Hermes' "not set" text (bead b8l) ---
+out=$(cd "$W" && PATH="$ME/bin:$PATH" GH_TOKEN=x STUB_CFG_model_default=qwen-test STUB_CFG_model_provider=mtplx "$BIN/hermes-launch" --dry-run 2>&1)
+say "$out" | grep -q '^model: qwen-test | provider: mtplx (from Hermes config' \
+  && ok "launch: prints the configured model and provider" || bad "launch: model line" "$out"
+out=$(cd "$W" && PATH="$ME/bin:$PATH" GH_TOKEN=x "$BIN/hermes-launch" --dry-run 2>&1)
+say "$out" | grep -q '^model: unknown | provider: unknown (from Hermes config' \
+  && ! say "$out" | grep -q 'Config key not set' \
+  && ok "launch: an unset model and provider print as unknown, not Hermes' not-set text" || bad "launch: unknown fallback" "$out"

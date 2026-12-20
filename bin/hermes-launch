@@ -18,6 +18,8 @@ HARNESS_HOME=$(cd "$(dirname "$_s")/.." && pwd)
 . "$HARNESS_HOME/lib/busy.sh" # hh_active_procs: is a Hermes run active (test-suite runs excluded)
 # shellcheck source=../lib/freshness.sh
 . "$HARNESS_HOME/lib/freshness.sh"
+# shellcheck source=../lib/model_endpoint.sh
+. "$HARNESS_HOME/lib/model_endpoint.sh" # hh_cfg_get: a config value, or failure when unset
 
 usage() {
   cat <<'EOF'
@@ -205,7 +207,8 @@ fi
 # Warn (never block, never pull) when the harness checkout itself is stale (lib/freshness.sh).
 hh_harness_freshness "$HARNESS_HOME"
 # Show the configured model (HERMES_ARGS -m/--provider overrides are shown by hermes-run's own banner).
-_m=$(hermes config get model.default 2>/dev/null | tail -n 1); _p=$(hermes config get model.provider 2>/dev/null | tail -n 1)
+# "unknown" means the key is unset or `hermes config get` failed; the two are not told apart.
+_m=$(hh_cfg_get model.default) || _m=""; _p=$(hh_cfg_get model.provider) || _p=""
 echo "model: ${_m:-unknown} | provider: ${_p:-unknown} (from Hermes config; hermes-run's banner and run log show the effective one)"
 # Absolute path to hermes-run so the new tab's shell does not depend on PATH.
 cmd="cd '$REPO_ROOT' && GITHUB_REPO='$GITHUB_REPO' ${TO:+RUN_TIMEOUT='$TO'} '$HARNESS_HOME/bin/hermes-run' $CLEAN$MAX"

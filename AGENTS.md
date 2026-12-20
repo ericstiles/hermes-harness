@@ -41,6 +41,10 @@ For unattended runs only.
 
 ### Main path
 
+If your prompt says `hermes-run` already did steps 1, 3 and 5 (an `OPENING` section with
+the output), skip those steps and start at step 4. If it says the opening stopped at a
+step, do the steps from there on yourself; a claim it reports is already yours.
+
 1. **Sync:** `bd dolt pull` (if this clone has no beads database,
    `bd bootstrap --non-interactive`).
 2. **Pick:** take the first item of

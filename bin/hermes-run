@@ -54,6 +54,10 @@
 #                                under "## Quality gate" in AGENTS_LOCAL.md) in the sandbox, log
 #                                GATE_RESULT=pass|fail|skipped, and resume the session ONCE if it fails;
 #                                0 disables. HERMES_GATE_TIMEOUT=30m limits each gate run.
+#   HERMES_OPENING=1             before a fresh run, do AGENTS.md steps 1, 3 and 5 in the sandbox clone (sync beads,
+#                                claim the picked issue, switch to bd/<id>) and put the result in the prompt; a step
+#                                that fails is logged (OPENING: lines) and Hermes finishes it. 0 disables.
+#                                HERMES_OPENING_TIMEOUT=5m limits it. Review-fix issues keep the agent's own flow.
 #   HERMES_RESUME_ON_STOP=1      when the agent ends its turn mid-issue (no PR, no
 #                                RUN_BLOCKED/RUN_REQUEUED/NO_READY_WORK: class AGENT_STOPPED),
 #                                resume that same session ONCE; 0 disables
@@ -103,6 +107,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/sandbox.sh"
 # shellcheck source=../lib/gate.sh
 . "$HARNESS_HOME/lib/gate.sh" # hh_gate_command / hh_gate_run: the quality gate after a PR (bead 27z)
+# shellcheck source=../lib/opening.sh
+. "$HARNESS_HOME/lib/opening.sh" # hh_opening_run / hh_opening_prompt: sync, claim and branch before Hermes starts (bead vv3)
 # shellcheck source=../lib/notes_check.sh
 . "$HARNESS_HOME/lib/notes_check.sh"
 # shellcheck source=../lib/wrapup.sh
@@ -136,6 +142,8 @@ UNCLAIM=${HERMES_UNCLAIM_ON_TIMEOUT:-1}
 TIMEOUT_CAP_MIN=${HERMES_TIMEOUT_CAP:-120}; TIMEOUT_CAP_MIN=${TIMEOUT_CAP_MIN%m}
 RESUME_ON_STOP=${HERMES_RESUME_ON_STOP:-1}
 GATE=${HERMES_GATE:-1}; GATE_TIMEOUT=${HERMES_GATE_TIMEOUT:-30m}
+OPENING=${HERMES_OPENING:-1}; OPENING_TIMEOUT=${HERMES_OPENING_TIMEOUT:-5m}
+opening_log="" # the OPENING: lines of this iteration's fresh run, written at the top of its log
 WRAPUP=${HERMES_WRAPUP_TIMEOUT:-15m}
 EXTEND=${HERMES_EXTEND:-20m}
 EXTEND_CAP=${HERMES_EXTEND_CAP:-180m}
@@ -215,6 +223,26 @@ git push origin <branch>:refs/heads/<branch> (never main, never force-push). (2)
 --append-notes \"WIP: <the branch if pushed, else none> - <what is done, what you found out, the \
 next step>\", then bd dolt push. Do not close, unclaim or block \
 the issue. Then print RUN_WIP_SAVED on its own line and stop."
+}
+
+# Before a fresh run on a picked issue: the opening (sync, claim, branch, status) in the sandbox clone, its
+# result appended to the prompt (bead vv3). Skipped quietly with HERMES_OPENING=0, without a sandbox
+# clone, and for a review-fix issue; a failing step is logged and the prompt tells Hermes to finish it.
+# The claim is written into the log as `bd update <id> --claim` (lib/runtime.sh reads the run's bead from
+# it) and into the notes guard's claims file.
+opening_prepare() { # <issue id>: sets opening_log, appends to iter_prompt
+  local out rc step
+  opening_log=""
+  [ "$OPENING" = 1 ] && [ -n "$IMAGE" ] || return 0
+  out="$LOG_DIR/opening-$(date +%Y%m%d-%H%M%S).txt"
+  hh_opening_run "$IMAGE" "$NAME" "$1" "$OPENING_TIMEOUT" "$out"; rc=$?
+  if [ "$rc" = 2 ]; then rm -f "$out"; return 0; fi
+  step=$(hh_opening_step "$out" "$rc")
+  if [ "$step" = review-fix ]; then rm -f "$out"; return 0; fi
+  opening_log=$(hh_opening_log "$1" "$out" "$rc")
+  grep -q '^OPENING_CLAIMED=1' "$out" && printf '%s\n' "$1" >> "$HERMES_HARNESS_CLAIMS"
+  echo "OPENING for $1: $step (output in ${out##*/})"
+  iter_prompt="$iter_prompt$(hh_opening_prompt "$1" "$out" "$rc")"
 }
 
 # Effective model: HERMES_ARGS (-m/--model, --provider) wins over config.yaml.
@@ -315,10 +343,11 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   # Every run, resumed ones too, then records its effective provider (RUN_PROVIDER:): hermes-supervise
   # checks that provider's endpoint after a MODEL_API_ERROR (b80); HERMES_ARGS may override config.
   # The REQUEUE CHAIN: (35r) and PICK: (66y) lines say why this run's issue was chosen or skipped.
-  local baseline="" beads="" why=""
-  [ -n "${2:-}" ] || { baseline=$(baseline_line); beads=$(beads_start_line); why=${pick_log:-}; }
+  local baseline="" beads="" why="" opened=""
+  [ -n "${2:-}" ] || { baseline=$(baseline_line); beads=$(beads_start_line); why=${pick_log:-}; opened=${opening_log:-}; }
   { [ -z "$baseline" ] || printf '%s\n' "$baseline"
     [ -z "$why" ] || printf '%s\n' "$why"
+    [ -z "$opened" ] || printf '%s\n' "$opened"
     [ -z "$beads" ] || printf '%s\n' "$beads"
     printf 'RUN_PROVIDER: %s\n' "${PROVIDER:-unknown}"
     printf 'RUN_MODEL: %s\n' "${MODEL:-unknown}"
@@ -658,7 +687,9 @@ for i in $(seq 1 "$MAX"); do
     waiting=$(hh_waiting_line); add_pick_log "$waiting"
     case $waiting in "PICK: skipping "*) skips_listed=1 ;; esac # a failed read is tried again
   fi
+  opening_log=""
   [ -z "$run_pick" ] || iter_prompt=$(named_prompt "$run_pick")
+  [ -z "$run_pick" ] || opening_prepare "$run_pick"
   run_once "$TIMEOUT"; claim_log=$log
   worked=$(claimed_issue "$claim_log"); echo "BEADS: worked ${worked:-none}"
   [ -n "$worked" ] && WORKED="${WORKED:+$WORKED }$worked"
@@ -673,6 +704,8 @@ for i in $(seq 1 "$MAX"); do
     else
       unclaim_stale "$log"
       echo "Timed out; retrying the issue once with ${bigger}m (no session found to resume)."
+      # the claim was just released, so this fresh run does its own opening and claim
+      opening_log=""; [ -z "$run_pick" ] || iter_prompt=$(named_prompt "$run_pick")
       run_once "${bigger}m"; claim_log=$log
     fi
   fi

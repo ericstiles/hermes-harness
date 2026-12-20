@@ -367,8 +367,8 @@ say "$agents_text" | grep -qF 'Run only the tests for the code you changed while
 short_runs=$(awk '/^## Keeping runs short$/{f=1;next} /^## /{f=0} f' "$ROOT/README.md" | tr '\n' ' ' | tr -s ' ')
 say "$short_runs" | grep -q 'reasoning_effort' \
   && ok "docs: README Keeping runs short suggests a lower reasoning_effort for mechanical beads" || bad "docs: README reasoning_effort" "missing from that section"
-say "$short_runs" | grep -qi 'medium. today' \
-  && bad "docs: README states the current reasoning_effort" "says it is medium today; the repo cannot confirm that" \
+say "$short_runs" | grep -Eqi '(today|currently|right now|at present)|is .?medium' \
+  && bad "docs: README states the current reasoning_effort" "states the current value (today, currently, now, is medium); the repo cannot confirm that" \
   || ok "docs: README does not claim the current reasoning_effort value"
 # --- the AGENTS_LOCAL.md stub seeds the opt-in "## File limit" section, as a placeholder = not configured (bead 5z7) ---
 tpl="$ROOT/templates/AGENTS_LOCAL.md"

@@ -178,3 +178,15 @@ def test_missing_command_is_a_usage_error(tmp_path: Path) -> None:
         text=True,
     )
     assert r.returncode == 2 and "no command given" in r.stderr
+
+
+def test_count_progress_ignores_ansi_colour_codes_around_the_tool_line() -> None:
+    """A colour escape before the icon (or inside the line) must not hide a write."""
+    log = "\n".join(
+        [
+            "\x1b[2m\U0001f4dd Write /workspace/repo/src/db.py  0.4s\x1b[0m",
+            "\x1b[36m  ┊ ✍️  write /workspace/repo/src/a.py\x1b[0m",
+            "\x1b[1m\U0001f4bb $ git commit -m 'wip'\x1b[0m",
+        ]
+    )
+    assert wd.count_progress(log) == 3

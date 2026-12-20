@@ -35,7 +35,11 @@ _UNIT = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 # Hermes tool lines come in two formats. Old: "  ┊ ✍️  write     /path  0.4s", "  ┊ 🔧 patch  /path",
 # "  ┊ 💻 $  cmd". Current: "<icon> Write /path  0.6s", "<icon> Patch /path", "<icon> $ cmd" (no
 # "┊", capitalised verb, CR line ends). Both put an icon (a token with a non-ASCII character)
-# first, which keeps prose such as "Please Write /x" or "- write /x" from counting.
+# first, which keeps prose such as "Please Write /x" or "- write /x" from counting. An ASCII-only
+# icon therefore does not count; relaxing that would let prose through. Only write and patch count
+# as progress; other verbs (Edit, Append, Create) are not counted until a real Hermes log shows
+# they exist. ANSI colour codes are stripped before matching.
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _TOOL = r"^\s*(?:┊\s*)?(?=\S*[^\x00-\x7f])\S+\s+"
 _WRITE = re.compile(_TOOL + r"(?:write|patch)\s+(\S+)", re.IGNORECASE)
 _COMMIT = re.compile(_TOOL + r"\$ .*\bgit commit\b")
@@ -58,7 +62,7 @@ def fmt_duration(seconds: float) -> str:
 def count_progress(text: str) -> int:
     """Progress lines in a log excerpt: project writes/patches (not /tmp), commits, PROGRESS:."""
     n = 0
-    for line in text.splitlines():
+    for line in _ANSI.sub("", text).splitlines():
         w = _WRITE.search(line)
         if (w and not w.group(1).startswith("/tmp/")) or _COMMIT.search(line) or _NOTE.search(line):
             n += 1

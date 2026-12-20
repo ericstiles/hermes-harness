@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# hermes-copy-prompt — put the orchestrator prompt on the clipboard (bead hermes-harness-ztu).
+set -u
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PROMPT="${HERMES_ORCHESTRATOR_PROMPT:-$HERE/../orchestrator_prompt/ORCHESTRATOR_PROMPT.md}"
+
+usage() {
+  cat <<'USAGE'
+Usage: hermes-copy-prompt [-h|--help]
+
+Copies orchestrator_prompt/ORCHESTRATOR_PROMPT.md to the clipboard, so you can paste it into
+a `claude` session started with `/loop` (no interval) in the target repo. It is the same as
+  cat orchestrator_prompt/ORCHESTRATOR_PROMPT.md | pbcopy
+and works from any directory.
+
+Clipboard tool: pbcopy (macOS), else wl-copy (Wayland), xclip, or xsel. With none of them it
+exits 1 and tells you so; it never prints the prompt in its place.
+
+Environment:
+  HERMES_ORCHESTRATOR_PROMPT   copy this file instead of the one in the harness
+Exit status: 0 copied, 1 no clipboard tool or no prompt file, 2 bad argument.
+USAGE
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) echo "hermes-copy-prompt: unknown argument: $1 (try --help)" >&2; exit 2 ;;
+esac
+
+[ -r "$PROMPT" ] || { echo "hermes-copy-prompt: cannot read $PROMPT" >&2; exit 1; }
+for tool in pbcopy wl-copy "xclip -selection clipboard" "xsel --clipboard --input"; do
+  # shellcheck disable=SC2086 # $tool is a command plus its fixed flags
+  if command -v ${tool%% *} >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    $tool < "$PROMPT" || { echo "hermes-copy-prompt: ${tool%% *} failed" >&2; exit 1; }
+    echo "hermes-copy-prompt: copied $(wc -l < "$PROMPT" | tr -d ' ') lines of $(basename "$PROMPT") with ${tool%% *}"
+    exit 0
+  fi
+done
+echo "hermes-copy-prompt: no clipboard tool found (pbcopy, wl-copy, xclip, xsel)" >&2
+exit 1

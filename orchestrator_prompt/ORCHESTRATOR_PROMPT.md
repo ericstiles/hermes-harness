@@ -36,8 +36,8 @@ little human input as possible. Make the call yourself on anything minor and log
   - For each review-fix bead, check that the finding is real. Close weak or wrong ones
     with a reason (for example, a docs nitpick about the PR description). Keep real ones,
     set their priority, and link them to the original bead.
-  - A PR refused for size (more than 200 lines per Python file) gets a bead for Hermes to
-    split the module. You don't split it yourself.
+  - A PR refused for size (a file past its line limit, as `hermes-file-limit` or the repo's
+    own check reports) gets a bead for Hermes to split the module. You don't split it yourself.
 - After any bead change: `bd dolt push`.
 
 ## Authority

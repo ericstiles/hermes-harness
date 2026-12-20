@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# hermes-file-limit [repo-root] — a ratcheting line limit on source files (bead hermes-harness-5z7).
+#
+# A repo opts in with a "## File limit" section in its AGENTS_LOCAL.md: the first fenced block lists
+# path globs, one per line (git pathspec glob syntax, so `src/**/*.py` works; `#` comment lines and
+# blank lines are dropped; a line starting with `<` is the template placeholder = not configured).
+# No section, or only the placeholder: it does nothing and prints nothing.
+#
+# It checks the files the current branch adds, changes or renames since it left origin/main:
+#   new file                 at most 200 lines (a renamed file is measured against the old file's size;
+#                            the pieces of a split are new files)
+#   existing file            at most max(base * 1.10, base + 15) lines, base = its lines at the fork
+#                            point from origin/main, and never above 300 (a file already over 300 may
+#                            shrink but not grow)
+# Each violation is one line, `path: N lines, max allowed M (why)`, and the exit status is 1. Without
+# origin/main history it prints one `skipped` line and exits 0. bash 3.2 compatible; it reads only git
+# and works as `bash -s < hermes-file-limit` (hermes-run pipes it into the sandbox).
+set -u
+cd "${1:-.}" || { echo "hermes-file-limit: cannot enter ${1:-.}" >&2; exit 2; }
+NEW_MAX=200; CAP=300
+
+globs=$(awk '
+  /^## File limit/ { s = 1; next }
+  s && /^## /      { exit }
+  s && /^```/      { if (inb) exit; inb = 1; next }
+  s && inb         { print }' AGENTS_LOCAL.md 2>/dev/null \
+  | sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' -e '/^[[:space:]]*</d' -e 's/[[:space:]]*$//')
+[ -n "$globs" ] || exit 0
+
+base=$(git merge-base HEAD refs/remotes/origin/main 2>/dev/null) || base=""
+[ -n "$base" ] || { echo "hermes-file-limit: skipped (no origin/main history to measure against)"; exit 0; }
+
+specs=()
+while IFS= read -r g; do specs[${#specs[@]}]=":(glob)$g"; done <<EOF
+$globs
+EOF
+
+nlines() { git show "$1" 2>/dev/null | awk 'END { print NR + 0 }'; } # <rev:path> -> its line count
+
+bad=0
+check() { # <path> <old path, or empty for a new file>
+  local path=$1 old=$2 n b max why p10
+  n=$(nlines "HEAD:$path")
+  if [ -z "$old" ] && ! git cat-file -e "$base:$path" 2>/dev/null; then
+    max=$NEW_MAX; why="new file"
+  else
+    [ -n "$old" ] || old=$path
+    b=$(nlines "$base:$old")
+    if [ "$b" -gt "$CAP" ]; then max=$b; why="already over $CAP: no growth"
+    else
+      p10=$((b * 11 / 10)); max=$((b + 15)); why="base $b + 15"
+      if [ "$p10" -gt "$max" ]; then max=$p10; why="base $b + 10%"; fi
+      if [ "$max" -gt "$CAP" ]; then max=$CAP; why="hard cap"; fi
+    fi
+  fi
+  if [ "$n" -gt "$max" ]; then echo "$path: $n lines, max allowed $max ($why)"; bad=1; fi
+}
+
+# -z: raw NUL-separated fields, so odd file names survive: STATUS PATH, or Rnn OLD NEW for a rename
+while IFS= read -r -d '' status; do
+  case $status in
+    R*) IFS= read -r -d '' old; IFS= read -r -d '' new; check "$new" "$old" ;;
+    *)  IFS= read -r -d '' path; check "$path" "" ;;
+  esac
+done < <(git diff --name-status -M -z --diff-filter=AMR "$base" HEAD -- "${specs[@]}")
+exit $bad

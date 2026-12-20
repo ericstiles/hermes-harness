@@ -337,6 +337,8 @@ if ! command -v python3 >/dev/null 2>&1; then echo "skip - hermes-run tests need
   . "$HERE/harness_changed_tests.sh"
   # the quality gate runs after a run opens its PR; a failure resumes the session once (bead 27z)
   . "$HERE/gate_tests.sh"
+  # --- bin/hermes-file-limit: the ratcheting line limit a repo opts in to (bead 5z7) ---
+  . "$HERE/file_limit_tests.sh"
   # no remote and no GITHUB_REPO -> clear error
   git -C "$W" remote remove origin
   out=$(runit "$BIN/hermes-run" 1 2>&1); rc=$?
@@ -377,9 +379,10 @@ tpl="$ROOT/templates/AGENTS_LOCAL.md"
 grep -qx '## File limit' "$tpl" \
   && awk '/^## File limit$/{f=1;next} /^## /{f=0} f && /^<.*>$/{found=1} END{exit !found}' "$tpl" \
   && ok "template: AGENTS_LOCAL.md seeds a File limit section holding a <placeholder> glob" || bad "template: File limit section" "missing or not a placeholder"
-grep -q 'fails the gate' "$tpl" \
-  && bad "template: File limit text" "says the checker fails the gate, but bin/hermes-file-limit is not built yet" \
-  || ok "template: File limit text does not promise a checker that does not exist yet"
+grep -q 'not enforced yet' "$tpl" \
+  && bad "template: File limit text" "still says the checker is not enforced yet, but bin/hermes-file-limit exists" \
+  || ok "template: File limit text no longer says the checker is not enforced yet"
+grep -q 'bin/hermes-file-limit' "$tpl" && ok "template: File limit text names the checker" || bad "template: File limit text" "does not name bin/hermes-file-limit"
 # --- hermes-status --pull / HERMES_STATUS_PULL: beads pulled before the snapshot; runs standalone too ---
 child_tests "status-pull" "$HERE/status_pull_tests.sh"
 # --- hermes-review: CLI wrapper + Python unit tests (pytest via uv; skipped without uv) ---

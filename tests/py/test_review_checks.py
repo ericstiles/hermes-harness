@@ -76,3 +76,42 @@ def test_new_problems_per_parser() -> None:
     lines = Check("eslint", ("e",), "lines")
     found = new_problems(lines, "old warning\n", "old warning\nnew warning\n")
     assert [(p.file, p.title) for p in found] == [("", "New eslint output: new warning")]
+
+
+def _opt_in(repo: Path, body: str) -> None:
+    (repo / "AGENTS_LOCAL.md").write_text(f"# Rules\n\n## File limit\n\n```\n{body}\n```\n")
+
+
+def test_repo_that_opts_in_gets_the_file_limit_check(tmp_path: Path) -> None:
+    _opt_in(tmp_path, "src/**/*.py")
+    config = load_config(tmp_path, HOME)
+    script = str(HOME / "bin" / "hermes-file-limit")
+    assert config.checks == (Check("file-limit", (script, "."), "lines"),)
+
+
+def test_file_limit_check_is_added_after_default_and_configured_checks(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("")
+    _opt_in(tmp_path, "# only python\nsrc/**/*.py")
+    names = [c.name for c in load_config(tmp_path, HOME).checks]
+    assert names == ["pytest", "ruff", "ruff-format", "file-limit"]
+    data = {"checks": [{"name": "unit", "cmd": ["{python}", "-m", "pytest"], "parser": "pytest"}]}
+    (tmp_path / CONFIG_FILE).write_text(json.dumps(data))
+    assert [c.name for c in load_config(tmp_path, HOME).checks] == ["unit", "file-limit"]
+
+
+def test_file_limit_check_is_not_added_twice(tmp_path: Path) -> None:
+    _opt_in(tmp_path, "src/**/*.py")
+    data = {"checks": [{"name": "file-limit", "cmd": ["./mine"], "parser": "lines"}]}
+    (tmp_path / CONFIG_FILE).write_text(json.dumps(data))
+    assert [c.cmd for c in load_config(tmp_path, HOME).checks] == [("./mine",)]
+
+
+@pytest.mark.parametrize("body", ["<e.g. src/**/*.py>", "# nothing yet", ""])
+def test_placeholder_or_empty_section_is_not_an_opt_in(tmp_path: Path, body: str) -> None:
+    _opt_in(tmp_path, body)
+    assert load_config(tmp_path, HOME).checks == ()
+
+
+def test_repo_without_a_file_limit_section_gets_no_file_limit_check(tmp_path: Path) -> None:
+    (tmp_path / "AGENTS_LOCAL.md").write_text("# Rules\n\n## Quality gate\n\n```\nmake\n```\n")
+    assert load_config(tmp_path, HOME).checks == ()

@@ -23,10 +23,13 @@ Must pass before every commit:
 
 ## File limit
 
-Optional, and not enforced yet: the `bin/hermes-file-limit` checker is still to
-come. Once it exists it will check the files matching the globs below, one per
-line, and report any that grow past their allowed size. Replace the placeholder
-to opt in; leave it, or delete this section, and the check is skipped.
+Optional. `bin/hermes-file-limit` checks the files matching the globs below, one
+per line (git glob syntax, `**` allowed), when a branch adds or changes them: a
+new file may have 200 lines, an existing one may grow to the larger of +10% and
++15 lines, and none may pass 300. A violation fails the run's quality-gate step
+and the `hermes-review` checks, and the message names the allowed maximum.
+Replace the placeholder to opt in; leave it, or delete this section, and the
+check is skipped.
 
 ```
 <e.g. src/**/*.py>

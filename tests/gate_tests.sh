@@ -24,6 +24,8 @@ case "$1" in
   exec)
     case "$*" in
       *"test -d"*) [ "${STUB_WS:-1}" = 1 ]; exit $? ;;
+      *"bash -s"*) # hermes-file-limit piped into the sandbox
+        echo "file-limit call" >> "$STUB_COUNT.fl"; [ -z "${STUB_FL_OUT:-}" ] || printf '%s\n' "$STUB_FL_OUT"; exit "${STUB_FL_RC:-0}" ;;
       *"-w /workspace/"*)
         n=$(cat "$STUB_COUNT.gate" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_COUNT.gate"
         [ "$n" -ge 2 ] && rc=${STUB_GATE_RC_2:-${STUB_GATE_RC:-0}} || rc=${STUB_GATE_RC:-0}
@@ -35,7 +37,7 @@ S
 chmod +x "$tmp/bin/docker"
 printf '%s\n' '## Quality gate' '```bash' 'make check' '```' > "$W/AGENTS_LOCAL.md"
 gate_run() { # <env assignments...>: one run; Hermes calls all finish with the ok_done fixture
-  rm -rf "$W/logs"; : > "$STUB_LOG"; rm -f "$STUB_COUNT" "$STUB_COUNT.gate"
+  rm -rf "$W/logs"; : > "$STUB_LOG"; rm -f "$STUB_COUNT" "$STUB_COUNT.gate" "$STUB_COUNT.fl"
   out=$(runit env "$@" STUB_FIXTURE="$FX/ok_done.log" STUB_FIXTURE_2="$FX/ok_done.log" "$BIN/hermes-run" 1 2>&1); rc=$?
 }
 
@@ -98,3 +100,29 @@ out=$(runit env STUB_GATE_RC=1 STUB_GATE_RC_2=0 STUB_FIXTURE="$FX/agent_stopped.
   && ok "gate: after an AGENT_STOPPED resume and a failing gate, the run is OK_DONE and the claimed bead is still checked" \
   || bad "gate: agent_stopped then gate" "$rc $(grep -c '^hermes chat' "$STUB_LOG") $(grep '^bd show' "$STUB_LOG" | head -3) $(say "$out" | tail -4)"
 rm -f "$W/AGENTS_LOCAL.md"
+
+# --- the file limit (bead 5z7) runs after the repo's gate when AGENTS_LOCAL.md has a File limit section ---
+printf '%s\n' '## Quality gate' '```bash' 'make check' '```' '' '## File limit' '```' 'src/**/*.py' '```' > "$W/AGENTS_LOCAL.md"
+FLV='src/a.py: 250 lines, max allowed 200 (new file)'
+gate_run STUB_GATE_RC=0 STUB_FL_RC=0
+[ -f "$STUB_COUNT.fl" ] && say "$out" | grep -q '^GATE_RESULT=pass$' && [ "$(grep -c '^hermes chat' "$STUB_LOG")" = 1 ] \
+  && ok "file limit: a passing gate and a passing file limit is GATE_RESULT=pass" || bad "file limit: both pass" "$(say "$out" | grep GATE)"
+gate_run STUB_GATE_RC=0 STUB_FL_RC=1 STUB_FL_OUT="$FLV"
+second=$(awk '/^hermes chat/{n++} n==2' "$STUB_LOG")
+say "$out" | grep -q '^GATE_RESULT=fail' && [ "$(grep -c '^hermes chat' "$STUB_LOG")" = 2 ] && say "$second" | grep -qF "$FLV" \
+  && ok "file limit: a violation fails the gate and the resume prompt names the file and its maximum" || bad "file limit: violation" "$(say "$out" | grep GATE) $second"
+gate_run STUB_GATE_RC=1 STUB_FL_RC=1 STUB_FL_OUT="$FLV"
+second=$(awk '/^hermes chat/{n++} n==2' "$STUB_LOG")
+say "$second" | grep -q 'gate output line' && say "$second" | grep -qF "$FLV" \
+  && ok "file limit: when the gate also fails, the prompt carries both outputs" || bad "file limit: both fail" "$second"
+gate_run STUB_GATE_RC=0 STUB_FL_RC=3
+say "$out" | grep -q '^GATE_RESULT=pass$' && cat "$W"/logs/gate-*.txt | grep -q 'file limit: could not run' \
+  && ok "file limit: a check that cannot run is noted and does not fail the gate" || bad "file limit: cannot run" "$(say "$out" | grep -E 'GATE|file limit')"
+printf '%s\n' '## Quality gate' '```bash' 'make check' '```' > "$W/AGENTS_LOCAL.md"
+gate_run STUB_GATE_RC=0 STUB_FL_RC=1 STUB_FL_OUT="$FLV"
+say "$out" | grep -q '^GATE_RESULT=pass$' && [ ! -f "$STUB_COUNT.fl" ] \
+  && ok "file limit: a repo without a File limit section is not checked at all" || bad "file limit: no opt-in" "$(say "$out" | grep GATE)"
+printf '%s\n' '## Quality gate' '```bash' 'make check' '```' '' '## File limit' '```' '<e.g. src/**/*.py>' '```' > "$W/AGENTS_LOCAL.md"
+gate_run STUB_GATE_RC=0 STUB_FL_RC=1 STUB_FL_OUT="$FLV"
+say "$out" | grep -q '^GATE_RESULT=pass$' && [ ! -f "$STUB_COUNT.fl" ] \
+  && ok "file limit: the template placeholder is not an opt-in" || bad "file limit: placeholder" "$(say "$out" | grep GATE)"

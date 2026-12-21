@@ -28,9 +28,15 @@ it replaces the Conservative "do not commit or push" default below. A current
   review-only run.
 - Several related changes may share one branch and PR; unrelated changes get
   their own.
-- Still ask first: pushing to `main`, merging a PR, force-pushing, `bd dolt push`,
-  and anything that writes outside this repository (e.g. `bin/hermes-setup`
-  into a target repo).
+- Merging: once the quality gate has passed and the `pr-reviewer` has approved,
+  merge without asking, with the rebase merge command on its own (the only
+  form the merge guard hook and `.claude/settings.local.json` allow); then
+  close the bead with the merge commit and pull `main`. See `AGENTS_LOCAL.md`,
+  "Reviewing PRs", for the rest, including starting the next bead while a
+  review runs.
+- Still ask first: pushing to `main`, force-pushing, `bd dolt push`, any other
+  merge form, and anything that writes outside this repository (e.g.
+  `bin/hermes-setup` into a target repo).
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
 ## Beads Issue Tracker

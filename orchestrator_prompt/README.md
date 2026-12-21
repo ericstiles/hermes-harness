@@ -29,7 +29,8 @@ gateway" item in the Authority section. Find them by that text, not by line numb
 ## What it may do without asking
 
 It may create, split, supersede and close beads, run `bd dolt pull` and `bd dolt push`, relaunch
-runs, and rebase-merge a PR that `hermes-review` approved but did not merge. The last two are
-stronger than the "Still ask first" rule in this repository's `CLAUDE.md`, which covers merging a
-PR and `bd dolt push`; remove them from the prompt's Authority section (and the "After any bead
-change: `bd dolt push`" line) if you want those steps to wait for you.
+runs, and rebase-merge a PR that `hermes-review` approved but did not merge. The rebase merge
+matches this repository's `CLAUDE.md` merge rule (gate passed, review approved, rebase form only).
+`bd dolt push` is stronger than its "Still ask first" rule, which still covers it; remove it from
+the prompt's Authority section (and the "After any bead change: `bd dolt push`" line) if you want
+that step to wait for you.

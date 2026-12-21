@@ -23,7 +23,10 @@
 #   TOKEN_MISSING    the sandbox has no usable GH_TOKEN (nothing was claimed): runs `hermes gateway restart`
 #                    (never --yes; retried every HERMES_HEAL_INTERVAL s, HERMES_HEAL_ATTEMPTS times) and the
 #                    token check again. Passes: AUTO_RELAUNCH. No restart accepted, or still failing: ASK_HUMAN.
-#                    Counts against the 3/day limit.
+#                    Counts against the 3/day limit (all TOKEN_MISSING relaunches today, not per issue: it has no
+#                    issue). It BLOCKS while it retries the restart: up to HERMES_HEAL_INTERVAL x
+#                    HERMES_HEAL_ATTEMPTS, about 30 minutes by default, so an orchestrator should not call it
+#                    from a short timer.
 #   SANDBOX_DOWN     AUTO_RELAUNCH after `colima start`.
 #   BEADS_SYNC_ERROR AUTO_RELAUNCH after `bd dolt pull` (never force-push).
 #   MODEL_OOM        ASK_HUMAN: the model server ran out of memory; a relaunch would hit it again.
@@ -69,7 +72,7 @@ hh_help_requested "$@" && { hh_print_help "${BASH_SOURCE[0]}"; exit 0; }
 # shellcheck source=../lib/model_endpoint.sh
 . "$HARNESS_HOME/lib/model_endpoint.sh" # hh_model_probe: is the run's model server up?
 MAX_RELAUNCH=3; TIMEOUT_CAP=120
-WATCHDOG="$HARNESS_HOME/lib/watchdog.py"
+WATCHDOG="$HARNESS_HOME/lib/watchdog.py" # read by lib/token_check.sh (the check chat runs under it), not by this script
 HEAL_INTERVAL=${HERMES_HEAL_INTERVAL:-60}; HEAL_ATTEMPTS=${HERMES_HEAL_ATTEMPTS:-30}
 
 if [ "${1:-}" = "--classify" ]; then hermes_classify "${2:?logfile}"; exit 0; fi
@@ -140,6 +143,7 @@ case "$class" in
     stop=$(tr -d '\r' < "$work_log" | sed -n 's/^STOP_REASON: //p' | tail -n 1)
     why="issue ${issue:-unknown} used the session's whole tool-call budget (${stop:-Reached maximum iterations}) without a PR, so a relaunch would hit it again: read its WIP: note (bd show ${issue:-<id>}), split it (bd create ... --deps discovered-from:${issue:-<id>}), bd update ${issue:-<id>} --status blocked, then relaunch" ;;
   TOKEN_MISSING) # hermes-run's pre-claim check found no usable sandbox GH_TOKEN; nothing was claimed (bead bau)
+    # one count over every issue: a TOKEN_MISSING run claimed nothing, so its relaunches have no issue to count by
     tm_today=$(awk -v d="$today" '$1==d && $2=="TOKEN_MISSING"{n++} END{print n+0}' "$STATE" 2>/dev/null || echo 0)
     if [ "$tm_today" -ge "$MAX_RELAUNCH" ]; then
       why="the sandbox token was still missing after $tm_today gateway restart + relaunch tries today (limit $MAX_RELAUNCH/day): a real credential problem; check GH_TOKEN's 1Password mapping and the gateway log"

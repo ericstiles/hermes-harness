@@ -360,6 +360,7 @@ child_tests "exclude-labels" "$HERE/exclude_labels_tests.sh"
 child_tests "blocked-continue" "$HERE/blocked_continue_tests.sh"
 # --- the opening (sync, claim, branch) is done by hermes-run before Hermes starts (bead vv3) ---
 child_tests "opening" "$HERE/opening_tests.sh"
+child_tests "session-id" "$HERE/session_id_tests.sh"
 child_tests "opening-save" "$HERE/opening_save_tests.sh"
 child_tests "token-check" "$HERE/token_check_tests.sh"
 child_tests "token-heal" "$HERE/token_heal_tests.sh"

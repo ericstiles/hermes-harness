@@ -154,7 +154,7 @@ case "$class" in
   AUTH_ERROR) why="credentials problem (GH_TOKEN scope/expiry); needs the human" ;;
   BLOCKED)    why="Hermes marked the issue blocked and stopped; read its notes (bd show) and decide" ;;
   AGENT_STOPPED)
-    sid=$(tr -d '\r' < "$log" | sed -n 's/^Session: *\([0-9A-Za-z_]*\)$/\1/p' | tail -n 1)
+    sid=$(hh_footer_session_id "$log")
     why="agent ended its turn mid-issue with no PR and no RUN_BLOCKED (often: it asked a question nobody answers); hermes-run resumes once by default. Read the end of the log, then resume: hermes --resume ${sid:-<session id>} -q \"Continue the issue to its PR\" or release it: bd unclaim ${issue:-<id>}" ;;
   NOTES_LOST) # written by hermes-run from lib/notes_check.sh, after its own PR-line repair failed
     fixes=$(tr -d '\r' < "$log" | sed -n \

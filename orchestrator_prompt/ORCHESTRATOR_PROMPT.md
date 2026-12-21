@@ -6,10 +6,9 @@ little human input as possible. Make the call yourself on anything minor and log
 1. `bd dolt pull`, then run `hermes-status`.
 2. Make sure a review watcher is running. If no herdr tab named `hermes-review` exists,
    create one and run `hermes-review --watch 300` in it. Don't start a second one.
-3. Check the sandbox token: run one `hermes ... -q` probe that prints only whether
-   GH_TOKEN is set inside the organize_music sandbox (`GH_TOKEN=present` or `absent`).
-   Never print its value. If it's absent, run `hermes -p organize_music gateway restart`
-   and probe again. If it's still absent, stop and notify me.
+3. Don't probe the sandbox token yourself: a `hermes chat -q` probe is not what a real run gets, so
+   its answer proves nothing. `hermes-run` checks it before it claims anything. Judge auth from a
+   run's log (see below).
 4. If no hermes-run is active and `bd ready` has work, start one with `hermes-launch --max 10`.
 
 ## Each tick
@@ -20,9 +19,10 @@ little human input as possible. Make the call yourself on anything minor and log
   run `hermes-supervise` and act on what it says:
   - ACTION=AUTO_RELAUNCH: run the NEXT= command. Don't ask.
   - ASK_HUMAN: handle these yourself first:
-    - BLOCKED, missing or rejected token in the sandbox: do the gateway restart and probe
-      from setup step 3. If the probe passes, set the parked beads back to open (add a
-      note saying why) and relaunch.
+    - TOKEN_MISSING (nothing was claimed), or BLOCKED / AUTH_ERROR from a rejected or missing token
+      in a real run's log: run `hermes gateway restart` once nothing else is using it, then
+      relaunch. If the next run's log shows the same, stop and notify me. For parked beads, set
+      them back to open (add a note saying why) before relaunching.
     - BLOCKED, the bead is unclear or too big: rewrite it, or split it into smaller child
       beads that follow the AGENTS.md issue template. Supersede or close the parent, then
       relaunch.

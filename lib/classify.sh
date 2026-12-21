@@ -5,7 +5,7 @@
 #   hermes_classify <logfile> [exit_code]   -> prints ONE class name
 #
 # Classes: OK_DONE QUEUE_EMPTY BLOCKED REQUEUED TIMEOUT MODEL_OOM MODEL_API_ERROR SANDBOX_DOWN
-#          AUTH_ERROR BEADS_SYNC_ERROR TURN_LIMIT AGENT_STOPPED AGENT_CRASHED NOTES_LOST UNKNOWN
+#          AUTH_ERROR TOKEN_MISSING BEADS_SYNC_ERROR TURN_LIMIT AGENT_STOPPED AGENT_CRASHED NOTES_LOST UNKNOWN
 # REQUEUED: the issue is blocked by another bead; the agent added the edge, released its claim and
 # printed RUN_REQUEUED (bead 35r). With RUN_BLOCKED as well, BLOCKED wins.
 # TURN_LIMIT: the session used its whole tool-call budget without a PR or sentinel: Hermes'
@@ -13,6 +13,8 @@
 # agent.log (lib/stop_reason.sh) says max_iterations_reached / budget_exhausted / api_calls n/n.
 # MODEL_OOM: a MODEL_API_ERROR whose log says "insufficient memory" (the MLX server ran out of memory
 # during prefill). A relaunch hits the same wall, so a human frees memory or shrinks the context.
+# TOKEN_MISSING is written by hermes-run itself (lib/token_check.sh), before any claim: the sandbox has no
+# usable GH_TOKEN. Nothing was claimed or changed.
 # NOTES_LOST is never inferred from Hermes output: hermes-run writes RUN_RESULT=NOTES_LOST
 # when an OK_DONE run's bead lost its PR link (lib/notes_check.sh), and step 1 reads it back.
 # Patterns are anchored to the formats seen in real logs so agent narration or

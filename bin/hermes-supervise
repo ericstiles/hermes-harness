@@ -129,6 +129,7 @@ case "$class" in
   TURN_LIMIT)
     stop=$(tr -d '\r' < "$work_log" | sed -n 's/^STOP_REASON: //p' | tail -n 1)
     why="issue ${issue:-unknown} used the session's whole tool-call budget (${stop:-Reached maximum iterations}) without a PR, so a relaunch would hit it again: read its WIP: note (bd show ${issue:-<id>}), split it (bd create ... --deps discovered-from:${issue:-<id>}), bd update ${issue:-<id>} --status blocked, then relaunch" ;;
+  TOKEN_MISSING) why="the sandbox has no usable GH_TOKEN (checked before any claim, so no bead was touched); usually the gateway lost its secrets while the network was down: hermes gateway restart once idle, then hermes-launch --reason TOKEN_MISSING" ;;
   AUTH_ERROR) why="credentials problem (GH_TOKEN scope/expiry); needs the human" ;;
   BLOCKED)    why="Hermes marked the issue blocked and stopped; read its notes (bd show) and decide" ;;
   AGENT_STOPPED)

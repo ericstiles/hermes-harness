@@ -24,6 +24,7 @@ git -C "$W" init -q -b main; git -C "$W" remote add origin git@github.com:acme/w
 unset GITHUB_REPO HERMES_REPO HERMES_LOG_DIR
 export HERMES_AGENT_LOG="$tmp/absent-agent.log" STUB_DB="$tmp/db" STUB_LOG="$tmp/stub.log"
 export STUB_PLAN="$tmp/plan" STUB_COUNT="$tmp/count" GH_TOKEN=x
+export HERMES_TOKEN_CHECK=0 # token_check_tests.sh tests the check; elsewhere it would add a chat to every run
 
 # --- fixture beads DB: one JSON file per bead; `ready` and `show` are computed from them ---
 cat > "$tmp/bin/bd" <<'S'

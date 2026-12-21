@@ -18,8 +18,7 @@ gateway" item in the Authority section. Find them by that text, not by line numb
 ## What it does
 
 - **First tick:** runs `bd dolt pull` and `hermes-status`; starts `hermes-review --watch 300`
-  in a tab named `hermes-review`; checks that `GH_TOKEN` is present in the sandbox without
-  printing it; runs `hermes-launch --max 10`, which opens the `hermes-run` tab.
+  in a tab named `hermes-review`; runs `hermes-launch --max 10`, which opens the `hermes-run` tab.
 - **Later ticks, every 20-30 minutes:** leaves a running Hermes loop alone. When the run ends it
   runs `hermes-supervise` and relaunches, splits beads or restarts the gateway as needed, and
   triages review-fix beads and merged PRs.

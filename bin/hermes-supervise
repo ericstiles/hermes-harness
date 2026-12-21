@@ -20,6 +20,10 @@
 # After a TIMEOUT/AGENT_CRASHED, hermes-run's wrap-up log (WRAPUP_OF=<killed run's log>) is the
 # newest log; the issue and the project-write check come from the killed run's log, and
 # WIP_SAVED=yes|no says whether the wrap-up confirmed it saved the work.
+#   TOKEN_MISSING    the sandbox has no usable GH_TOKEN (nothing was claimed): runs `hermes gateway restart`
+#                    (never --yes; retried every HERMES_HEAL_INTERVAL s, HERMES_HEAL_ATTEMPTS times) and the
+#                    token check again. Passes: AUTO_RELAUNCH. No restart accepted, or still failing: ASK_HUMAN.
+#                    Counts against the 3/day limit.
 #   SANDBOX_DOWN     AUTO_RELAUNCH after `colima start`.
 #   BEADS_SYNC_ERROR AUTO_RELAUNCH after `bd dolt pull` (never force-push).
 #   MODEL_OOM        ASK_HUMAN: the model server ran out of memory; a relaunch would hit it again.
@@ -58,9 +62,15 @@ hh_help_requested "$@" && { hh_print_help "${BASH_SOURCE[0]}"; exit 0; }
 . "$HARNESS_HOME/lib/wrapup.sh"
 # shellcheck source=../lib/runtime.sh
 . "$HARNESS_HOME/lib/runtime.sh" # hh_claimed_issue: the run's bead, as hermes-run reads it
+# shellcheck source=../lib/token_check.sh
+. "$HARNESS_HOME/lib/token_check.sh" # the sandbox token check, to re-run after a gateway restart (bead bau)
+# shellcheck source=../lib/token_heal.sh
+. "$HARNESS_HOME/lib/token_heal.sh"  # hh_token_heal: restart the gateway without --yes, then re-check
 # shellcheck source=../lib/model_endpoint.sh
 . "$HARNESS_HOME/lib/model_endpoint.sh" # hh_model_probe: is the run's model server up?
 MAX_RELAUNCH=3; TIMEOUT_CAP=120
+WATCHDOG="$HARNESS_HOME/lib/watchdog.py"
+HEAL_INTERVAL=${HERMES_HEAL_INTERVAL:-60}; HEAL_ATTEMPTS=${HERMES_HEAL_ATTEMPTS:-30}
 
 if [ "${1:-}" = "--classify" ]; then hermes_classify "${2:?logfile}"; exit 0; fi
 hh_repo || { echo "CLASS=UNKNOWN"; echo "ACTION=ASK_HUMAN"; echo "evidence: not inside a git repo"; exit 0; }
@@ -129,7 +139,18 @@ case "$class" in
   TURN_LIMIT)
     stop=$(tr -d '\r' < "$work_log" | sed -n 's/^STOP_REASON: //p' | tail -n 1)
     why="issue ${issue:-unknown} used the session's whole tool-call budget (${stop:-Reached maximum iterations}) without a PR, so a relaunch would hit it again: read its WIP: note (bd show ${issue:-<id>}), split it (bd create ... --deps discovered-from:${issue:-<id>}), bd update ${issue:-<id>} --status blocked, then relaunch" ;;
-  TOKEN_MISSING) why="the sandbox has no usable GH_TOKEN (checked before any claim, so no bead was touched); usually the gateway lost its secrets while the network was down: hermes gateway restart once idle, then hermes-launch --reason TOKEN_MISSING" ;;
+  TOKEN_MISSING) # hermes-run's pre-claim check found no usable sandbox GH_TOKEN; nothing was claimed (bead bau)
+    tm_today=$(awk -v d="$today" '$1==d && $2=="TOKEN_MISSING"{n++} END{print n+0}' "$STATE" 2>/dev/null || echo 0)
+    if [ "$tm_today" -ge "$MAX_RELAUNCH" ]; then
+      why="the sandbox token was still missing after $tm_today gateway restart + relaunch tries today (limit $MAX_RELAUNCH/day): a real credential problem; check GH_TOKEN's 1Password mapping and the gateway log"
+    else
+      case $(hh_token_heal "$HEAL_INTERVAL" "$HEAL_ATTEMPTS" "${HERMES_TOKEN_CHECK_TIMEOUT:-5m}") in
+        healed) action=AUTO_RELAUNCH; next="hermes-launch --reason TOKEN_MISSING"
+                why="the sandbox had no GH_TOKEN (a stale gateway); hermes gateway restart fixed it and the token check passes; relaunch" ;;
+        busy)   why="the sandbox has no GH_TOKEN, and hermes gateway restart was refused for $HEAL_ATTEMPTS tries (other sessions use the shared gateway): restart it once idle, then hermes-launch --reason TOKEN_MISSING" ;;
+        *)      why="the sandbox still has no usable GH_TOKEN after a gateway restart: a real credential problem; check GH_TOKEN's 1Password mapping and the gateway log" ;;
+      esac
+    fi ;;
   AUTH_ERROR) why="credentials problem (GH_TOKEN scope/expiry); needs the human" ;;
   BLOCKED)    why="Hermes marked the issue blocked and stopped; read its notes (bd show) and decide" ;;
   AGENT_STOPPED)

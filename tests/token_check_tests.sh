@@ -33,7 +33,8 @@ echo "$out" | grep -q 'FINAL_RESULT=TOKEN_MISSING' && ok "missing: FINAL_RESULT=
 [ "$(tail -n 1 "$(first_log)")" = "RUN_RESULT=TOKEN_MISSING" ] && ok "missing: the run log ends RUN_RESULT=TOKEN_MISSING" || bad "missing: log" "$(cat "$(first_log)")"
 grep -q 'GH_TOKEN is empty' "$(first_log)" && ok "missing: the log says which check failed" || bad "missing: reason" "$(cat "$(first_log)")"
 case "$out$(all_logs)" in *s3cret-token-value*) bad "missing: the token value is in the output or a log" ;; *) ok "missing: no secret value in the output or the logs" ;; esac
-sup_out=$(sup 2>&1); case $sup_out in *CLASS=TOKEN_MISSING*ACTION=ASK_HUMAN*) ok "missing: hermes-supervise reads CLASS=TOKEN_MISSING" ;; *) bad "missing: supervise" "$sup_out" ;; esac
+# (hermes-supervise tries a gateway restart first; the fixture's hermes refuses it, so: busy, ASK_HUMAN; bead bau)
+sup_out=$(export HERMES_HEAL_INTERVAL=0 HERMES_HEAL_ATTEMPTS=1; sup 2>&1); case $sup_out in *CLASS=TOKEN_MISSING*ACTION=ASK_HUMAN*) ok "missing: hermes-supervise reads CLASS=TOKEN_MISSING" ;; *) bad "missing: supervise" "$sup_out" ;; esac
 
 # --- a token that is set but rejected by gh also stops ---
 db; check_says "TOKEN_CHECK len=40 auth=fail"; hrun 1

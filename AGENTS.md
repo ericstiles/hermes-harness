@@ -38,10 +38,10 @@ For unattended runs only.
 - Never write real host names, IP addresses, usernames or home or library paths
   into notes, PR text, commit messages or files: use the environment variable
   `AGENTS_LOCAL.md` names for them (e.g. `$PI_HOST`).
-- `<id>` is always the full bead id exactly as `bd show` prints it, repo prefix
-  included (e.g. `fix(myrepo-a1b.2): ...`), never a short form. Use it the same way
-  in the `bd/<id>` branch, the `Bead: <id>` line, the PR title and every commit
-  subject, which is `<type>(<id>): <summary>` like the PR title.
+- `<id>` is always the full bead id exactly as `bd show` prints it, repo
+  prefix included (e.g. `fix(myrepo-a1b.2): ...`), never a short form. Use it
+  the same way in the `bd/<id>` branch, the `Bead: <id>` line, the PR title and
+  every commit subject, which is `<type>(<id>): <summary>` like the PR title.
 
 ### Main path
 

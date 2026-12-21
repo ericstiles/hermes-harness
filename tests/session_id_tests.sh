@@ -38,6 +38,11 @@ printf 'Follow AGENTS.md "Autonomous Beads workflow" x   20261220_101700_aa11bb\
 eq "find: an old-shape id at or after the start still wins, by its timestamp" "$(hh_find_session 20261220_101500)" 20261220_101700_aa11bb
 printf 'Follow AGENTS.md "Autonomous Beads workflow" x   local-prev0001\n' > "$tmp/sessions.txt"
 eq "find: only the previous run's session listed -> no id" "$(hh_find_session 20261220_101500 local-prev0001)" ""
+printf 'Follow AGENTS.md "Autonomous Beads workflow" x   local-aaa\nFollow AGENTS.md "Autonomous Beads workflow" x   local-bbb\nFollow AGENTS.md "Autonomous Beads workflow" x   local-ccc\n' > "$tmp/sessions.txt"
+eq "find: a seen id that is not the newest is skipped too" "$(hh_find_session 20261220_101500 local-bbb)" local-aaa
+eq "find: every seen id is skipped, so an older run's session is not returned" "$(hh_find_session 20261220_101500 'local-aaa local-bbb')" local-ccc
+eq "find: all listed ids seen -> no id" "$(hh_find_session 20261220_101500 'local-aaa local-bbb local-ccc')" ""
+printf 'Follow AGENTS.md "Autonomous Beads workflow" x   local-prev0001\n' > "$tmp/sessions.txt"
 eq "find: an empty previous id excludes nothing" "$(hh_find_session 20261220_101500 '')" local-prev0001
 
 # --- the agent log of a profiled run ---

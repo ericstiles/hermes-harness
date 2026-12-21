@@ -392,8 +392,8 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   rm -f "$tee_err"
   # Why Hermes stopped (agent.log "Turn ended"), before RUN_RESULT so the classifier can use it.
   [ -n "$STAMP_ID" ] || STAMP_ID=$(claimed_issue "$log") # as tsfilter.py ended: --id, else 1st claim
-  # prev_sid: the session of the run before this one, which the fallback must not hand back (bead g16).
-  local sid stop_line ctx_line stop_reason; prev_sid=${last_sid:-}; sid=$(run_session); last_sid=$sid
+  # seen_sids: every session id of this loop so far, which the fallback must not hand back (beads g16, 3ow).
+  local sid stop_line ctx_line stop_reason; sid=$(find_session); cur_sid=$sid; [ -z "$sid" ] || seen_sids="${seen_sids:-} $sid"
   stop_reason=$([ -n "$sid" ] && hh_stop_reason "$sid" || echo unknown)
   # An empty or unmatched id must not be silent (bead ouj): say which step found nothing (terminal only: the
   # raw run log's layout is fixed).
@@ -476,7 +476,9 @@ notes_check() {
 
 # The session of the run that just ended: its footer, else (killed or crashed, no footer) the
 # harness session that started with it in Hermes' store.
-run_session() { local s; s=$(session_id "$log"); [ -n "$s" ] || s=$(hh_find_session "$run_start" "${prev_sid:-}"); printf '%s' "$s"; }
+find_session() { local s; s=$(session_id "$log"); [ -n "$s" ] || s=$(hh_find_session "$run_start" "${seen_sids:-}"); printf '%s' "$s"; }
+# After run_once: the session it found for this run (cur_sid), or the footer of the current log.
+run_session() { local s; s=$(session_id "$log"); [ -n "$s" ] || s=${cur_sid:-}; printf '%s' "$s"; }
 
 # bd under the watchdog (a stuck bd must not hold up the loop); prints its stdout, returns its exit.
 _beads_bd() {

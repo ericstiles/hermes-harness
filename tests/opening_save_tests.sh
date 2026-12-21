@@ -47,6 +47,13 @@ out=$(open_new); rc=$?
 [ "$rc" = 0 ] && [ "$(branch)" = bd/om-new ] && [ -n "$(git -C "$tmp/w" stash list)" ] && [ -z "$(git -C "$tmp/w" status --porcelain)" ] \
   && ok "dirty on main: stashed, and bd/om-new is clean" || bad "dirty main" "rc=$rc $(branch) $out"
 
+# --- dirty on a detached HEAD (the prompt's `git checkout --detach origin/main`): stashed too, not committed ---
+fresh; git -C "$tmp/w" checkout -q --detach origin/main; echo edit >> "$tmp/w/f"
+out=$(open_new); rc=$?
+[ "$rc" = 0 ] && [ "$(branch)" = bd/om-new ] && [ -n "$(git -C "$tmp/w" stash list)" ] && [ -z "$(git -C "$tmp/w" status --porcelain)" ] \
+  && echo "$out" | grep -q '^OPENING_SAVED=stashed from HEAD' \
+  && ok "dirty on a detached HEAD: stashed (not committed), and bd/om-new is clean" || bad "dirty detached" "rc=$rc $(branch) $out"
+
 # --- clean on another bead's branch: no save, the new branch still comes from origin/main ---
 fresh; git -C "$tmp/w" switch -q -c bd/om-old; echo more > "$tmp/w/x"; git -C "$tmp/w" add x; git -C "$tmp/w" commit -q -m local
 out=$(open_new); rc=$?

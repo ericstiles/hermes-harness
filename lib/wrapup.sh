@@ -3,7 +3,8 @@
 # run that ended without a PR (TIMEOUT, AGENT_CRASHED). bash 3.2 compatible; read-only.
 #
 #   hh_footer_session_id <log>         -> the session id in the run log's "Session:" footer
-#   hh_find_session <YYYYMMDD_HHMMSS>  -> id of the first harness session started at or after it
+#   hh_find_session <YYYYMMDD_HHMMSS> [previous session id]  -> id of the first harness session started at or
+#                                         after it (a newer-shape id: the newest, unless it is the previous run's)
 #   hh_project_writes <log>            -> number of project files written/patched + git commits
 #   hh_wip_saved <log>                 -> exit 0 if the wrap-up printed RUN_WIP_SAVED
 #
@@ -20,13 +21,15 @@ hh_footer_session_id() { # <logfile>
 # Harness sessions are recognised by the run prompt, which `hermes sessions list` shows as the
 # preview. An old-shape id starts with the local start time, so the first one at or after the run's start
 # time is that run's session. A newer id (local-<hash>) has no time: with no old-shape match the NEWEST
-# listed harness session is taken (the list is newest first). The footer is preferred over both.
+# listed harness session is taken (the list is newest first) unless it is the previous run's session (the
+# second argument): a run that created no session then gives no id, not the wrong one (bead g16). The footer is
+# preferred over both.
 hh_find_session() {
-  local start=$1 ids found
+  local start=$1 prev=${2:-} ids found
   ids=$(hermes sessions list --source cli --limit 20 2>/dev/null | tr -d '\r' \
     | grep 'Follow AGENTS.md "Autonomous' | awk '{print $NF}' | grep -E '^[0-9A-Za-z][0-9A-Za-z_-]*$')
   found=$(printf '%s\n' "$ids" | grep -E '^[0-9]{8}_[0-9]{6}_' | awk -v s="$start" 'substr($0, 1, 15) >= s' | sort | head -n 1)
-  [ -n "$found" ] || found=$(printf '%s\n' "$ids" | grep -Ev '^[0-9]{8}_[0-9]{6}_' | head -n 1)
+  [ -n "$found" ] || found=$(printf '%s\n' "$ids" | grep -Ev '^[0-9]{8}_[0-9]{6}_' | grep -vxF -- "$prev" | head -n 1)
   printf '%s\n' "$found"
 }
 

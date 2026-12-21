@@ -33,8 +33,12 @@ S
 chmod +x "$tmp/bin/hermes"; export STUB_SESSIONS_FILE="$tmp/sessions.txt"
 printf 'Follow AGENTS.md "Autonomous Beads workflow" for the repo   local-newest1\nFollow AGENTS.md "Autonomous Beads workflow" for the repo   local-older22\nsomething else   local-other33\n' > "$tmp/sessions.txt"
 eq "find: a local-<hash> session is found (the newest listed harness one)" "$(hh_find_session 20261220_101500)" local-newest1
+eq "find: the previous run's session is not handed back" "$(hh_find_session 20261220_101500 local-newest1)" local-older22
 printf 'Follow AGENTS.md "Autonomous Beads workflow" x   20261220_101700_aa11bb\nFollow AGENTS.md "Autonomous Beads workflow" x   20261220_090000_cc22dd\nFollow AGENTS.md "Autonomous Beads workflow" x   local-zz\n' > "$tmp/sessions.txt"
 eq "find: an old-shape id at or after the start still wins, by its timestamp" "$(hh_find_session 20261220_101500)" 20261220_101700_aa11bb
+printf 'Follow AGENTS.md "Autonomous Beads workflow" x   local-prev0001\n' > "$tmp/sessions.txt"
+eq "find: only the previous run's session listed -> no id" "$(hh_find_session 20261220_101500 local-prev0001)" ""
+eq "find: an empty previous id excludes nothing" "$(hh_find_session 20261220_101500 '')" local-prev0001
 
 # --- the agent log of a profiled run ---
 H="$tmp/home"; mkdir -p "$H/logs" "$H/profiles/proj/logs"

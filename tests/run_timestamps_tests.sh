@@ -110,3 +110,12 @@ say "$out" | grep -q '^PR #48 ' && bad "status: a PR whose head moved past its r
   || ok "status: a PR whose head moved past its refusal is not listed"
 eq "supervise: latest log is the raw log, not its timed twin" "$(runit "$BIN/hermes-supervise" | sed -n 's/^CLASS=//p')" BLOCKED
 rm -rf "$W/logs"
+
+# bead ouj/g16: a run with no session id says so on the terminal (never in the raw log, whose layout is fixed)
+rm -rf "$W/logs"
+out=$(HERMES_CONTINUE_ON_BLOCKED=0 STUB_FIXTURE="$FX/model_api_error.log" runit "$BIN/hermes-run" 1 2>&1)
+say "$out" | grep -q '^note: no session id: no Session: footer' && ok "session note: a run with no session id says so" \
+  || bad "session note: a run with no session id says so" "$(say "$out" | grep -i 'session' | head -n 2)"
+grep -q '^note:' "$(only_log)" && bad "session note: the raw log stays free of notes" "$(grep '^note:' "$(only_log)")" \
+  || ok "session note: the raw log stays free of notes"
+rm -rf "$W/logs"

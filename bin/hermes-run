@@ -201,7 +201,9 @@ confirmation; a reply without a tool call ends the session. Only stop when the P
 or after printing RUN_BLOCKED, RUN_REQUEUED or NO_READY_WORK on its own line."
 PROMPT_HEAD="Follow AGENTS.md \"Autonomous Beads workflow\" for the repo in /workspace/$NAME \
 (clone $REPO with gh if missing; otherwise run: git fetch origin && git checkout --detach origin/main \
-; never discard uncommitted changes: if git refuses, keep them and go on)."
+; never discard uncommitted changes: if git refuses, keep them and go on). A new issue always starts on a \
+new branch bd/<id> from origin/main in a clean tree: never continue new work on another issue's branch or in \
+leftover changes from an earlier issue (commit them to their own branch first)."
 # Step 1's command, said in the prompt: the target repo's AGENTS.md may be older, or the labels set.
 PICK_RULE="pick with exactly this command and take the FIRST item: \`bd ready --json \
 --exclude-type epic${skip_labels:+ --exclude-label $skip_labels} --sort priority\`"

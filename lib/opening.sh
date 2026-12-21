@@ -7,7 +7,8 @@
 # remaining steps itself.
 
 # The script run in the sandbox clone: `bash -lc <script> opening <issue id>`. Each exit code names
-# the step it stopped at (the OPENING_STEP= line says the same); 0 = done.
+# the step it stopped at (the OPENING_STEP= line says the same); 0 = done. 15 = save: the clone had
+# uncommitted work of another bead (or none on a bd/ branch) that could not be saved (bead omd).
 hh_opening_script() {
   cat <<'EOS'
 id=$1
@@ -25,6 +26,23 @@ echo "OPENING_CLAIMED=1"
 bd dolt push 2>&1 || echo "(bd dolt push failed; the claim is local until it is pushed)"
 step "git fetch origin"
 git fetch origin 2>&1 || { echo "OPENING_STEP=fetch"; exit 13; }
+# A new bead must never start on top of an earlier bead's leftovers (bead omd): `git switch -c` would carry
+# uncommitted changes onto the new branch. Dirty and not already on bd/$id (a resume keeps its own work):
+# on another bd/ branch commit it there as wip(<other>) and push it; anywhere else (main, detached) stash it.
+cur=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+if [ "$cur" != "bd/$id" ] && [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+  step "save the clone's uncommitted work (on $cur) before bd/$id"
+  case $cur in
+    bd/*)
+      { git add -A \
+        && git -c user.name=hermes-run -c user.email=hermes-run@localhost commit -q --no-verify -m "wip(${cur#bd/}): saved by hermes-run before $id" \
+        && git push origin "HEAD:refs/heads/$cur"; } 2>&1 || { echo "OPENING_STEP=save"; exit 15; }
+      echo "OPENING_SAVED=committed on $cur and pushed (not part of $id)" ;;
+    *)
+      git stash push -u -m "hermes-run: left on $cur before $id" 2>&1 || { echo "OPENING_STEP=save"; exit 15; }
+      echo "OPENING_SAVED=stashed from $cur (not part of $id)" ;;
+  esac
+fi
 if git show-ref --verify --quiet "refs/remotes/origin/bd/$id"; then
   step "git switch bd/$id; git pull --ff-only origin bd/$id"
   { git switch "bd/$id" 2>&1 && git pull --ff-only origin "bd/$id" 2>&1; } || { echo "OPENING_STEP=branch"; exit 14; }
@@ -72,6 +90,7 @@ hh_opening_log() {
   local step; step=$(hh_opening_step "$2" "$3")
   printf 'OPENING: done by hermes-run in the sandbox (output kept in %s)\n' "${2##*/}"
   grep -q '^OPENING_CLAIMED=1' "$2" && printf 'OPENING: bd update %s --claim (done by hermes-run)\n' "$1"
+  grep -q '^OPENING_SAVED=' "$2" && printf 'OPENING: saved earlier work first: %s\n' "$(tr -d '\r' < "$2" | sed -n 's/^OPENING_SAVED=//p' | tail -n 1)"
   if [ "$step" = done ]; then
     printf 'OPENING: %s\n' "$(tr -d '\r' < "$2" | sed -n 's/^OPENING_BRANCH=//p' | tail -n 1)"
   else

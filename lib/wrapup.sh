@@ -19,17 +19,19 @@ hh_footer_session_id() { # <logfile>
 }
 
 # Harness sessions are recognised by the run prompt, which `hermes sessions list` shows as the
-# preview. An old-shape id starts with the local start time, so the first one at or after the run's start
-# time is that run's session. A newer id (local-<hash>) has no time: with no old-shape match the NEWEST
-# listed harness session is taken (the list is newest first) unless it is a session this loop already saw (the
-# second argument, ids separated by spaces): a run that created no session then gives no id, not an older run's (beads g16, 3ow). The footer is
-# preferred over both.
+# preview. An old-shape id starts with the local start time, so the first one at or after the run's
+# start time is that run's session. A newer id (local-<hash>) has no time: with no old-shape match the
+# NEWEST listed harness session is taken (the list is newest first), unless this loop already saw it
+# (the second argument, ids separated by spaces). A run that created no session then gives no id, not
+# an older run's (beads g16, 3ow). The footer is preferred over both.
 hh_find_session() {
   local start=$1 seen=${2:-} ids found
   ids=$(hermes sessions list --source cli --limit 20 2>/dev/null | tr -d '\r' \
     | grep 'Follow AGENTS.md "Autonomous' | awk '{print $NF}' | grep -E '^[0-9A-Za-z][0-9A-Za-z_-]*$')
-  found=$(printf '%s\n' "$ids" | grep -E '^[0-9]{8}_[0-9]{6}_' | awk -v s="$start" 'substr($0, 1, 15) >= s' | sort | head -n 1)
-  [ -n "$found" ] || found=$(printf '%s\n' "$ids" | grep -Ev '^[0-9]{8}_[0-9]{6}_' | grep -vxF -f <(printf '%s\n' $seen "-") | head -n 1)
+  found=$(printf '%s\n' "$ids" | grep -E '^[0-9]{8}_[0-9]{6}_' \
+    | awk -v s="$start" 'substr($0, 1, 15) >= s' | sort | head -n 1)
+  [ -n "$found" ] || found=$(printf '%s\n' "$ids" | grep -Ev '^[0-9]{8}_[0-9]{6}_' \
+    | grep -vxF -f <(printf '%s\n' $seen "-") | head -n 1)
   printf '%s\n' "$found"
 }
 

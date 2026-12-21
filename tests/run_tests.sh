@@ -246,6 +246,7 @@ if [ "$1 $2" = "sessions export" ]; then
   exit 0
 fi
 if [ "$1" = sessions ]; then
+  [ -n "${STUB_SESSIONS_FILE:-}" ] && { cat "$STUB_SESSIONS_FILE"; exit 0; } # a canned list (bead sbu)
   [ "${STUB_SESSIONS:-0}" = 1 ] || exit 0
   now=$(date +%Y%m%d_%H%M%S)
   echo "Title                 Preview                                  Last Active   ID"

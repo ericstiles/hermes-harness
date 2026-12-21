@@ -119,3 +119,13 @@ say "$out" | grep -q '^note: no session id: no Session: footer' && ok "session n
 grep -q '^note:' "$(only_log)" && bad "session note: the raw log stays free of notes" "$(grep '^note:' "$(only_log)")" \
   || ok "session note: the raw log stays free of notes"
 rm -rf "$W/logs"
+
+# bead sbu: the loop remembers the sessions it saw (seen_sids). With no footer, run 1 takes the only listed
+# newer-shape session; run 2 must not get it again, so it says it has no session id.
+grep -v '^Session:' "$FX/ok_done.log" > "$tmp/ok_nofooter.log"
+printf 'Follow AGENTS.md "Autonomous Beads workflow" x   local-only0001\n' > "$tmp/seen_sessions.txt"
+rm -rf "$W/logs"
+out=$(STUB_SESSIONS_FILE="$tmp/seen_sessions.txt" STUB_FIXTURE="$tmp/ok_nofooter.log" runit "$BIN/hermes-run" 2 2>&1)
+eq "seen sessions: run 1 found the listed session (note names it)" "$(say "$out" | grep -c 'session local-only0001')" 1
+eq "seen sessions: run 2 does not get it again" "$(say "$out" | grep -c '^note: no session id')" 1
+rm -rf "$W/logs"

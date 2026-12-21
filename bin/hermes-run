@@ -107,6 +107,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/sandbox.sh"
 # shellcheck source=../lib/gate.sh
 . "$HARNESS_HOME/lib/gate.sh" # hh_gate_command / hh_gate_run: the quality gate after a PR (bead 27z)
+# shellcheck source=../lib/token_check.sh
+. "$HARNESS_HOME/lib/token_check.sh" # hh_token_check_*: is GH_TOKEN usable in the sandbox, before any claim (bead a0s)
 # shellcheck source=../lib/opening.sh
 . "$HARNESS_HOME/lib/opening.sh" # hh_opening_run / hh_opening_prompt: sync, claim and branch before Hermes starts (bead vv3)
 # shellcheck source=../lib/notes_check.sh
@@ -143,6 +145,8 @@ TIMEOUT_CAP_MIN=${HERMES_TIMEOUT_CAP:-120}; TIMEOUT_CAP_MIN=${TIMEOUT_CAP_MIN%m}
 RESUME_ON_STOP=${HERMES_RESUME_ON_STOP:-1}
 GATE=${HERMES_GATE:-1}; GATE_TIMEOUT=${HERMES_GATE_TIMEOUT:-30m}
 OPENING=${HERMES_OPENING:-1}; OPENING_TIMEOUT=${HERMES_OPENING_TIMEOUT:-5m}
+TOKEN_CHECK=${HERMES_TOKEN_CHECK:-1}; TOKEN_CHECK_TIMEOUT=${HERMES_TOKEN_CHECK_TIMEOUT:-5m}
+token_checked=0 # 1 once this launch has checked the sandbox token (once, before its first claim)
 opening_log="" # the OPENING: lines of this iteration's fresh run, written at the top of its log
 WRAPUP=${HERMES_WRAPUP_TIMEOUT:-15m}
 EXTEND=${HERMES_EXTEND:-20m}
@@ -280,6 +284,27 @@ existing_pr() { # <issue> -> URL of a PR from branch bd/<issue>, empty if none o
 }
 session_id() { # <logfile> -> Hermes session id from the exit footer ("Session:  <id>"), empty if none
   tr -d '\r' < "$1" | sed -n 's/^Session: *\([0-9A-Za-z_]*\)$/\1/p' | tail -n 1
+}
+
+# Before the first claim of a launch (bead a0s): one Hermes chat that prints the sandbox token's length and
+# whether `gh auth status` passes. Missing: nothing is claimed or parked; this writes a run log that ends
+# RUN_RESULT=TOKEN_MISSING (hermes-supervise reads it) and returns 1. No answer at all is only a warning.
+token_check() {
+  [ "$TOKEN_CHECK" = 1 ] && [ "$token_checked" = 0 ] || return 0
+  token_checked=1
+  local out stamp res why verdict
+  stamp=$(date +%Y%m%d-%H%M%S); log="$LOG_DIR/run-$stamp.log"; timed="$LOG_DIR/run-$stamp.timed.txt"
+  out="$LOG_DIR/token-check-$stamp.txt"
+  echo "== token check: GitHub auth in the sandbox, through Hermes -> $out"
+  hh_token_check_run "$out" "$TOKEN_CHECK_TIMEOUT"
+  res=$(hh_token_check_result "$out"); verdict=${res%%$'\n'*}; why=${res#*$'\n'}
+  case $verdict in
+    ok) echo "TOKEN_CHECK=ok ($why)"; return 0 ;;
+    unknown) echo "warning: TOKEN_CHECK=unknown ($why); going on, see $out"; return 0 ;;
+  esac
+  { echo "TOKEN_CHECK=missing ($why)"; echo "No bead was claimed or changed. Details: $out"; echo "RUN_RESULT=TOKEN_MISSING"; } | tee "$log"
+  class=TOKEN_MISSING
+  return 1
 }
 
 # A pull after the one before the run. If that one failed and this one works, the notes saved in
@@ -688,6 +713,10 @@ for i in $(seq 1 "$MAX"); do
     case $waiting in "PICK: skipping "*) skips_listed=1 ;; esac # a failed read is tried again
   fi
   opening_log=""
+  if [ -n "$run_pick" ] && ! token_check; then
+    echo "The sandbox has no usable GitHub token; nothing was claimed — stopping. Fix it (hermes gateway restart once idle), then relaunch. See $log"
+    final=TOKEN_MISSING; break
+  fi
   [ -z "$run_pick" ] || iter_prompt=$(named_prompt "$run_pick")
   [ -z "$run_pick" ] || opening_prepare "$run_pick"
   run_once "$TIMEOUT"; claim_log=$log

@@ -23,6 +23,9 @@ source_env_if_exists .envrc.local
 # export HERMES_OPENING=1                # before Hermes starts, hermes-run syncs beads, claims the picked issue and
 #                                        # puts the clone on its branch, and tells Hermes; 0 = Hermes does it itself
 # export HERMES_OPENING_TIMEOUT=5m       # time limit for that opening
+# export HERMES_TOKEN_CHECK=1            # before the first claim, check through Hermes that the sandbox has a usable
+#                                        # GH_TOKEN (RUN_RESULT=TOKEN_MISSING if not); 0 = skip the check
+# export HERMES_TOKEN_CHECK_TIMEOUT=5m   # time limit for that check
 # export HERMES_CONTINUE_ON_BLOCKED=1    # after RUN_BLOCKED, park the issue and go on; 0 = stop
 # export HERMES_MAX_BLOCKED_IN_A_ROW=2   # this many blocked runs in a row stop the loop
 # export HERMES_ARGS="--provider ollama-launch -m qwen3.8:27b-mlx"  # extra `hermes chat` args (default: Hermes' config)

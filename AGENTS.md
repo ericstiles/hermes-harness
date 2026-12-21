@@ -59,11 +59,12 @@ step, do the steps from there on yourself; a claim it reports is already yours.
    `git switch bd/<id>` (it tracks origin), then
    `git pull --ff-only origin bd/<id>`. If `bd/<id>` exists only locally, switch
    to it. Otherwise `git switch --no-track -c bd/<id> origin/main`. A new bead
-   always starts on a new branch from `origin/main` in a clean tree: never continue
-   new work on another bead's branch, and never carry uncommitted changes from an
-   earlier bead onto it (commit them on their own branch first, or stash them).
-   Never reset an existing branch. If the pull fails, do not commit, reset or push: block the
-   issue (blocker step, `environment`, with the git error).
+   always starts on a new branch from `origin/main` in a clean tree: never
+   continue new work on another bead's branch, and never carry uncommitted
+   changes from an earlier bead onto it (commit them on their own branch first,
+   or stash them). Never reset an existing branch. If the pull fails,
+   do not commit, reset or push: block the issue (blocker step, `environment`,
+   with the git error).
 6. **Test first:** write the tests, see them fail, then write the code. Changes
    with no behavior to test (docs, config) need no new test.
    Run only the tests for the code you changed while iterating, and run the full

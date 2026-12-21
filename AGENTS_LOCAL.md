@@ -42,7 +42,16 @@ holds the rules that only apply here. Where the two conflict, this file wins.
 
 - When work is done and its PR is open, start the `pr-reviewer` agent on it at
   once, review-only: it posts its review and creates the nits bead, but does not
-  merge and does not close the bead. Merging waits for the owner's OK
-  (`CLAUDE.md`, "Still ask first"); after an explicit OK, merge with the rebase
-  merge command on its own (the merge guard hook allows nothing else) and close
-  the bead with the merge commit.
+  merge and does not close the bead.
+- Merging needs no further OK when the quality gate passed and the review
+  approved: merge with the rebase merge command on its own (the merge guard
+  hook allows nothing else), close the bead with the merge commit, and pull
+  `main`. A failing gate, a review that asks for changes, or any other merge
+  form (squash, merge commit, admin, auto) still waits for the owner.
+- While a review runs, the next bead may be started if it is independent of the
+  PR under review (it touches other files and does not need its change):
+  branch from `origin/main`, never from the unmerged branch. After the merge,
+  `git fetch origin && git rebase origin/main` on the new branch (not a merge
+  commit: the repo keeps a linear history) and run the gate again before
+  opening its PR. If the review asks for changes, fix them on the PR's own
+  branch first, then rebase the new branch again.

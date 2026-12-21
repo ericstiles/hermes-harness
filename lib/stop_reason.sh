@@ -17,7 +17,27 @@
 
 HH_AGENT_LOG_TAIL=${HH_AGENT_LOG_TAIL:-5000}
 
-hh_agent_log() { printf '%s' "${HERMES_AGENT_LOG:-${HERMES_HOME:-$HOME/.hermes}/logs/agent.log}"; }
+# The Hermes profile of the run: -p/--profile in HERMES_ARGS (what hermes-run passes to `hermes chat`).
+hh_agent_profile() {
+  local -a a; local i
+  read -ra a <<< "${HERMES_ARGS:-}"
+  for ((i = 0; i < ${#a[@]}; i++)); do
+    case "${a[i]}" in
+      -p|--profile) printf '%s' "${a[i+1]:-}"; return 0 ;;
+      --profile=*) printf '%s' "${a[i]#--profile=}"; return 0 ;;
+    esac
+  done
+}
+
+# A profiled run's "Turn ended" lines go to <home>/profiles/<profile>/logs/agent.log, and the default log
+# never mentions its session (bead ouj); no such log: the default one.
+hh_agent_log() {
+  local home=${HERMES_HOME:-$HOME/.hermes} p
+  [ -z "${HERMES_AGENT_LOG:-}" ] || { printf '%s' "$HERMES_AGENT_LOG"; return 0; }
+  p=$(hh_agent_profile)
+  if [ -n "$p" ] && [ -r "$home/profiles/$p/logs/agent.log" ]; then printf '%s' "$home/profiles/$p/logs/agent.log"
+  else printf '%s' "$home/logs/agent.log"; fi
+}
 
 hh_stop_reason() { # <session id>
   local sid=${1:-} f line reason calls

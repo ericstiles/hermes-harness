@@ -2,6 +2,7 @@
 # lib/wrapup.sh — sourced library: what hermes-run and hermes-supervise need to save the work of a
 # run that ended without a PR (TIMEOUT, AGENT_CRASHED). bash 3.2 compatible; read-only.
 #
+#   hh_footer_session_id <log>         -> the session id in the run log's "Session:" footer
 #   hh_find_session <YYYYMMDD_HHMMSS>  -> id of the first harness session started at or after it
 #   hh_project_writes <log>            -> number of project files written/patched + git commits
 #   hh_wip_saved <log>                 -> exit 0 if the wrap-up printed RUN_WIP_SAVED
@@ -10,15 +11,23 @@
 # messages are already in Hermes' store (checked 2026-11-20: the 90m b8p.37 run had 124 saved
 # messages), so it can still be resumed once its id is known.
 
+# The session id in a run log's exit footer ("Session:  <id>"), empty if none. Hermes ids have two shapes:
+# YYYYMMDD_HHMMSS_<hex> and, in newer versions, local-<hash> (a "-" in them; bead ouj).
+hh_footer_session_id() { # <logfile>
+  tr -d '\r' < "$1" | sed -n 's/^Session: *\([0-9A-Za-z_-]*\)$/\1/p' | tail -n 1
+}
+
 # Harness sessions are recognised by the run prompt, which `hermes sessions list` shows as the
-# preview. Session ids start with the local start time, so the first one at or after the run's
-# start time is that run's session.
+# preview. An old-shape id starts with the local start time, so the first one at or after the run's start
+# time is that run's session. A newer id (local-<hash>) has no time: with no old-shape match the NEWEST
+# listed harness session is taken (the list is newest first). The footer is preferred over both.
 hh_find_session() {
-  local start=$1
-  hermes sessions list --source cli --limit 20 2>/dev/null | tr -d '\r' \
-    | grep 'Follow AGENTS.md "Autonomous' | awk '{print $NF}' \
-    | grep -E '^[0-9]{8}_[0-9]{6}_' | awk -v s="$start" 'substr($0, 1, 15) >= s' \
-    | sort | head -n 1
+  local start=$1 ids found
+  ids=$(hermes sessions list --source cli --limit 20 2>/dev/null | tr -d '\r' \
+    | grep 'Follow AGENTS.md "Autonomous' | awk '{print $NF}' | grep -E '^[0-9A-Za-z][0-9A-Za-z_-]*$')
+  found=$(printf '%s\n' "$ids" | grep -E '^[0-9]{8}_[0-9]{6}_' | awk -v s="$start" 'substr($0, 1, 15) >= s' | sort | head -n 1)
+  [ -n "$found" ] || found=$(printf '%s\n' "$ids" | grep -Ev '^[0-9]{8}_[0-9]{6}_' | head -n 1)
+  printf '%s\n' "$found"
 }
 
 # Files the agent wrote or patched outside /tmp, plus git commits: zero means the run only

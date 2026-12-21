@@ -285,7 +285,7 @@ existing_pr() { # <issue> -> URL of a PR from branch bd/<issue>, empty if none o
   gh pr list --repo "$REPO" --head "bd/$1" --state all --json url -q '.[0].url' 2>/dev/null | head -n 1
 }
 session_id() { # <logfile> -> Hermes session id from the exit footer ("Session:  <id>"), empty if none
-  tr -d '\r' < "$1" | sed -n 's/^Session: *\([0-9A-Za-z_]*\)$/\1/p' | tail -n 1
+  hh_footer_session_id "$1"
 }
 
 # Before the first claim of a launch (bead a0s): one Hermes chat that prints the sandbox token's length and
@@ -393,6 +393,10 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   # Why Hermes stopped (agent.log "Turn ended"), before RUN_RESULT so the classifier can use it.
   [ -n "$STAMP_ID" ] || STAMP_ID=$(claimed_issue "$log") # as tsfilter.py ended: --id, else 1st claim
   local sid stop_line ctx_line; sid=$(run_session)
+  # An empty or unmatched id must not be silent (bead ouj): say which step found nothing (terminal only: the
+  # raw run log's layout is fixed).
+  if [ -z "$sid" ]; then echo "note: no session id: no Session: footer in $log and no harness session in hermes sessions list"
+  elif [ "$(hh_stop_reason "$sid")" = unknown ]; then echo "note: no 'Turn ended' line for session $sid in $(hh_agent_log)"; fi
   stop_line="STOP_REASON: $(hh_stop_reason "$sid")"
   echo "$stop_line" | tee -a "$log"
   hh_stamp_line "$stop_line" "$STAMP_ID" >> "$timed" 2>/dev/null || true

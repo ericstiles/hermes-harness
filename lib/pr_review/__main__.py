@@ -15,6 +15,7 @@ from pathlib import Path
 
 from pr_review import local_agent
 from pr_review.checks import ConfigError, load_config
+from pr_review.instance_lock import BUSY_EXIT, WatcherRunning, log_dir_for, watcher_lock
 from pr_review.progress import fmt_duration
 from pr_review.review import Context, refused_lines, review_pr
 from pr_review.services import Beads, GitHub
@@ -161,6 +162,17 @@ def _main(argv: list[str] | None) -> int:
         model=model,
         ollama_host=os.environ.get("OLLAMA_HOST_URL", local_agent.DEFAULT_HOST),
     )
+    if args.watch <= 0:
+        return _loop(ctx, args)
+    try:  # one watcher per repo: a second one would review every PR head twice
+        with watcher_lock(log_dir_for(repo, os.environ)):
+            return _loop(ctx, args)
+    except WatcherRunning as exc:
+        log.error("%s", exc)
+        return BUSY_EXIT
+
+
+def _loop(ctx: Context, args: argparse.Namespace) -> int:
     while True:
         try:
             errors = run_pass(ctx, args.pr)

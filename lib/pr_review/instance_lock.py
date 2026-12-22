@@ -30,6 +30,10 @@ def log_dir_for(repo: Path, env: Mapping[str, str]) -> Path:
     return Path(env.get("HERMES_LOG_DIR") or repo / "logs")
 
 
+# Accepted risks, as in bin/hermes-run: a pid reused by an unrelated process makes a dead
+# watcher's lock look alive (remove the lock dir by hand); a starter that arrives between
+# mkdir and the pid write sees no pid, treats the lock as stale and both run (a window of
+# microseconds, and the cost is only a duplicate review pass).
 def _alive_pid(lock: Path) -> int | None:
     try:
         pid = int((lock / "pid").read_text().strip())

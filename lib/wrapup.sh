@@ -37,11 +37,17 @@ hh_find_session() {
 
 # Files the agent wrote or patched outside /tmp, plus git commits: zero means the run only
 # explored (probe scripts in /tmp, reading, installing) and left nothing to build on.
+# A tool line is "<emoji> <verb> <path>" or "<emoji> $ <command>", with a leading "┊" before
+# 2026-11-27 and none since (bead 1lc): "✍️ Write /workspace/r/x.py  0.7s", "💻 $ git commit ...".
+# Fields, not regexes: the emoji and "┊" are multibyte, and a prose line starts with a word.
+# Never `==` on them: macOS awk compares with strcoll, which calls any two symbols equal.
 hh_project_writes() {
-  local f=$1 writes commits
-  writes=$(tr -d '\r' < "$f" | sed -nE 's/.*┊ [^ ]+ +(write|patch) +([^ ]+).*/\2/p' | grep -cv '^/tmp/')
-  commits=$(tr -d '\r' < "$f" | grep -cE '┊ [^ ]+ +\$ .*git commit')
-  echo $((writes + commits))
+  tr -d '\r' < "$1" | awk '
+    { i = (index($1, "┊") == 1) ? 2 : 1; e = $i; v = tolower($(i + 1)); p = $(i + 2)
+      if (e == "" || e ~ /^[A-Za-z0-9$]/) next
+      if (v ~ /^(write|patch|edit)$/ && p != "" && p !~ /^\/tmp\//) n++
+      else if ($(i + 1) ~ /^[$]$/ && $0 ~ /git commit/) n++ }
+    END { print n + 0 }'
 }
 
 hh_wip_saved() { tr -d '\r' < "$1" | grep -qE '^RUN_WIP_SAVED$'; }

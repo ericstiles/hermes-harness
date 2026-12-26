@@ -20,6 +20,18 @@ eq "a killed run without a traceback stays TIMEOUT" "$(hermes_classify "$FX/time
 eq "project writes ignore /tmp scratch files" "$(hh_project_writes "$CF")" 0
 eq "project writes count write/patch outside /tmp" "$(hh_project_writes "$FX/timeout_killed.log")" 2
 eq "a git commit counts as a project write" "$(hh_project_writes "$WF")" 1
+# bead 1lc: Hermes dropped the "┊" prefix on 2026-11-27 and capitalised the verb; the old counter then
+# read 0 for every run, so each TIMEOUT was misread as "only explored".
+NF="$FX/timeout_new_format.log"
+eq "project writes: the current format (no ┊, Write/Patch) counts, /tmp and prose do not, a commit does" "$(hh_project_writes "$NF")" 3
+printf '%s\n' '✍️ Write /tmp/a.py  0.1s' 'Please write /workspace/x/y.py' '🔍 Read /workspace/x/y.py' > "$tmp/only_tmp.log"
+eq "project writes: only /tmp writes, prose and reads count 0" "$(hh_project_writes "$tmp/only_tmp.log")" 0
+printf '%s\n' '  ┊ ✍️  Edit src/a.py' '┊ 💻 $ git commit -m x' > "$tmp/old_fmt.log"
+eq "project writes: the old ┊ format still counts (edit verb, case-insensitive)" "$(hh_project_writes "$tmp/old_fmt.log")" 2
+eq "project writes: an empty log counts 0" "$(: > "$tmp/empty.log"; hh_project_writes "$tmp/empty.log")" 0
+out=$(HERMES_LOG_DIR="$tmp/l1lc" runit "$BIN/hermes-supervise" "$NF")
+say "$out" | grep -q '^CLASS=TIMEOUT$' && say "$out" | grep -q '^ACTION=AUTO_RELAUNCH$' \
+  && ok "supervise: a timeout that wrote project files in the current format -> AUTO_RELAUNCH" || bad "supervise: new format" "$out"
 hh_wip_saved "$WF" && ok "RUN_WIP_SAVED line detected" || bad "wip saved" "$WF"
 hh_wip_saved "$FX/timeout_killed.log" && bad "wip saved false positive" "timeout_killed" || ok "no RUN_WIP_SAVED line -> not saved"
 

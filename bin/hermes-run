@@ -119,6 +119,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/keep_awake.sh" # hh_keep_awake: no idle sleep while the loop runs (bead 9vr)
 # shellcheck source=../lib/opening.sh
 . "$HARNESS_HOME/lib/opening.sh" # hh_opening_run / hh_opening_prompt: sync, claim and branch before Hermes starts (bead vv3)
+# shellcheck source=../lib/why.sh
+. "$HARNESS_HOME/lib/why.sh" # hh_why_line: one line saying why the watchdog stopped a run (bead r8d)
 # shellcheck source=../lib/wipsave.sh
 . "$HARNESS_HOME/lib/wipsave.sh" # hh_wipsave_run: commit and push a stopped run's dirty tree, no model (bead y09)
 # shellcheck source=../lib/notes_check.sh
@@ -330,14 +332,14 @@ later_pull() {
 # Release a claim left behind by a killed run so the next run can pick it up.
 unclaim_stale() { # <logfile>
   [ "$UNCLAIM" = 1 ] || return 0
-  local id
+  local id uerr
   id=$(claimed_issue "$1")
   [ -n "$id" ] || { echo "note: could not find a claimed issue id in $1"; return 0; }
   later_pull || echo "warning: bd dolt pull failed; claim state may be stale"
   if bd list --status=in_progress 2>/dev/null | grep -q "$id"; then
-    if bd unclaim "$id" >/dev/null 2>&1; then
+    if uerr=$(bd unclaim "$id" 2>&1 >/dev/null); then
       echo "released stale claim on $id"; bd dolt push >/dev/null 2>&1 || echo "warning: bd dolt push failed (unclaim is local only)"
-    else echo "warning: bd unclaim $id failed"; fi
+    else echo "warning: bd unclaim $id failed${uerr:+: $(printf '%s' "$uerr" | head -n 1)}"; fi
   else
     echo "note: $id is not in_progress in beads; nothing to release"
   fi
@@ -405,7 +407,7 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   # Why Hermes stopped (agent.log "Turn ended"), before RUN_RESULT so the classifier can use it.
   [ -n "$STAMP_ID" ] || STAMP_ID=$(claimed_issue "$log") # as tsfilter.py ended: --id, else 1st claim
   # seen_sids: every session id of this loop so far, which the fallback must not hand back (beads g16, 3ow).
-  local sid stop_line ctx_line stop_reason; sid=$(find_session); cur_sid=$sid; [ -z "$sid" ] || seen_sids="${seen_sids:-} $sid"
+  local sid stop_line ctx_line stop_reason why_line; sid=$(find_session); cur_sid=$sid; [ -z "$sid" ] || seen_sids="${seen_sids:-} $sid"
   stop_reason=$([ -n "$sid" ] && hh_stop_reason "$sid" || echo unknown)
   # An empty or unmatched id must not be silent (bead ouj): say which step found nothing (terminal only: the
   # raw run log's layout is fixed).
@@ -419,6 +421,8 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   ctx_line=$(context_line "$sid")
   echo "$ctx_line" | tee -a "$log"
   hh_stamp_line "$ctx_line" "$STAMP_ID" >> "$timed" 2>/dev/null || true
+  why_line=$(hh_why_line "$log" "$sid")
+  if [ -n "$why_line" ]; then echo "$why_line" | tee -a "$log"; hh_stamp_line "$why_line" "$STAMP_ID" >> "$timed" 2>/dev/null || true; fi
   echo "RUN_RESULT=$class" | tee -a "$log"
   issue=$(claimed_issue "$log")
   RUN_TIME_LINE="RUN_TIME start=$(hh_hms "$start") end=$(hh_hms "$end") elapsed=$(hh_elapsed $((end - start))) issue=${issue:-unknown}"

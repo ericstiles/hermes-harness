@@ -5,7 +5,7 @@
 #   hermes_classify <logfile> [exit_code]   -> prints ONE class name
 #
 # Classes: OK_DONE QUEUE_EMPTY BLOCKED REQUEUED TIMEOUT MODEL_OOM MODEL_API_ERROR SANDBOX_DOWN
-#          AUTH_ERROR TOKEN_MISSING BEADS_SYNC_ERROR TURN_LIMIT AGENT_STOPPED AGENT_CRASHED NOTES_LOST WIP_SAVE_FAILED UNKNOWN
+#          AUTH_ERROR TOKEN_MISSING BEADS_SYNC_ERROR TURN_LIMIT AGENT_STOPPED AGENT_CRASHED NOTES_LOST WIP_SAVE_FAILED HOST_SLEPT UNKNOWN
 # REQUEUED: the issue is blocked by another bead; the agent added the edge, released its claim and
 # printed RUN_REQUEUED (bead 35r). With RUN_BLOCKED as well, BLOCKED wins.
 # TURN_LIMIT: the session used its whole tool-call budget without a PR or sentinel: Hermes'
@@ -18,6 +18,7 @@
 # NOTES_LOST is never inferred from Hermes output: hermes-run writes RUN_RESULT=NOTES_LOST
 # when an OK_DONE run's bead lost its PR link (lib/notes_check.sh), and step 1 reads it back.
 # WIP_SAVE_FAILED likewise (lib/wipsave.sh): a stopped run's uncommitted work could not be committed and pushed.
+# HOST_SLEPT: hermes-run found the host slept during the run (lib/host_slept.sh) and wrote a `HOST_SLEPT: <N>s` line.
 # Patterns are anchored to the formats seen in real logs so agent narration or
 # test output (e.g. "assert status == 404", "Request timed out" from the title
 # generator) cannot trigger a false match. bash 3.2 compatible; read-only.
@@ -46,6 +47,9 @@ hermes_classify() {
 
   # 2. Time-limit exit status (lib/watchdog.py exits 124, like timeout(1)).
   if [ "$ec" = "124" ]; then echo TIMEOUT; return 0; fi
+
+  # The host slept and Hermes lost its session turn lease (bead 1kn): hermes-run found the pair and wrote this line.
+  if tr -d '\r' < "$f" | grep -qE '^HOST_SLEPT: [0-9]+s$'; then echo HOST_SLEPT; return 0; fi
 
   # Logs are tee'd from a pty: strip CR so whole-line sentinels match.
   tail30=$(tail -n 30 "$f" | tr -d '\r'); tail60=$(tail -n 60 "$f" | tr -d '\r')

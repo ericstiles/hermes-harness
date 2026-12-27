@@ -16,6 +16,8 @@
 #                    the same issue today, or a timeout that wrote no project file
 #                    (it only explored) -> ASK_HUMAN "split the issue" (file a
 #                    discovered-from issue, bd update --status blocked).
+#   HOST_SLEPT       the host slept during the run and Hermes lost its session turn lease: AUTO_RELAUNCH (within the
+#                    limit); a second one today while KEEP_AWAKE was active: ASK_HUMAN (not an idle sleep).
 #   AGENT_CRASHED    Hermes died on an exception: AUTO_RELAUNCH (within the limit).
 # After a TIMEOUT/AGENT_CRASHED, hermes-run's wrap-up log (WRAPUP_OF=<killed run's log>) is the
 # newest log; the issue and the project-write check come from the killed run's log, and
@@ -140,6 +142,13 @@ case "$class" in
     fi ;;
   MODEL_OOM)
     why="the model server ran out of memory (insufficient memory during prefill), so a relaunch would hit it again: free memory (quit other apps), restart the model server, lower the context (model.context_length / the server's --context-window) or use a q8 KV cache, then hermes-launch --reason MODEL_OOM --issue ${issue:-unknown}" ;;
+  HOST_SLEPT)
+    slept=$(tr -d '\r' < "$work_log" | sed -n 's/^HOST_SLEPT: //p' | tail -n 1)
+    if [ -n "$issue" ] && [ "$(count_today "$issue" HOST_SLEPT)" -ge 1 ] && grep -qE '^KEEP_AWAKE=(caffeinate|systemd-inhibit)' "$work_log"; then
+      why="the host slept again (${slept:-unknown}) on $issue although hermes-run held an idle-sleep inhibitor: something other than idle sleep puts it to sleep (lid closed, manual sleep, low battery); fix that, then relaunch"
+    elif [ "$relaunches" -ge "$MAX_RELAUNCH" ]; then why="the host slept (${slept:-unknown}) and the relaunch limit ($MAX_RELAUNCH/day) is reached for ${issue:-the issue}"
+    else action=AUTO_RELAUNCH; next="hermes-launch --reason HOST_SLEPT --issue ${issue:-unknown}"
+         why="the host slept ${slept:-for an unknown time} during the run, so Hermes lost its session turn lease; relaunch (the next run continues from the issue's WIP: note)"; fi ;;
   AGENT_CRASHED)
     exc=$(tr -d '\r' < "$work_log" | grep -E '^[A-Za-z_][A-Za-z0-9_.]*(Error|Exception|Exit)(: |$)' | tail -n 1)
     if [ "$relaunches" -ge "$MAX_RELAUNCH" ]; then why="Hermes crashed (${exc:-see the traceback}) and the relaunch limit ($MAX_RELAUNCH/day) is reached for $issue"

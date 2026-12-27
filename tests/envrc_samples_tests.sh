@@ -18,6 +18,7 @@ HARNESS_HOME|set by bin/hermes-review for its Python; worked out from the script
 HERDR_WORKSPACE_ID|set by herdr inside its workspaces
 HH_TS_FAKE_CLOCK|test hook for lib/tsfilter.py
 HH_AGENT_LOG_TAIL|test hook for lib/stop_reason.sh
+HH_KEEP_AWAKE_TOOLS|test hook for lib/keep_awake.sh
 MODEL|hermes-run internal: read from ~/.hermes/config.yaml
 PROVIDER|hermes-run internal: read from ~/.hermes/config.yaml
 HERMES_HARNESS_CLAIMS|hermes-run internal: per-iteration claims file for lib/hooks/bd_notes_guard.py

@@ -17,6 +17,7 @@ source_env_if_exists .envrc.local
 # export HERMES_TIMEOUT_CAP=120m         # cap on that retry's doubled time limit
 # export HERMES_WRAPUP_TIMEOUT=15m       # after a timeout or crash, resume this long to save WIP; 0 = off
 # export HERMES_UNCLAIM_ON_TIMEOUT=1     # after a timeout or crash, release the claim; 0 = keep it
+# export HERMES_KEEP_AWAKE=1            # hold an idle-sleep inhibitor (caffeinate -i) while hermes-run runs; 0 = off
 # export HERMES_RESUME_ON_STOP=1         # resume once when the agent stops mid-issue; 0 = off
 # export HERMES_GATE=1                   # run the repo's quality gate after a PR opens; resume once if it fails; 0 = off
 # export HERMES_GATE_TIMEOUT=30m         # time limit for each gate run

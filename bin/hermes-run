@@ -31,6 +31,9 @@
 #                                "WIP:" note to the issue; 0 disables (lib/wrapup.sh)
 #   HERMES_UNCLAIM_ON_TIMEOUT=1  after a timeout or crash (and its wrap-up), release the
 #                                stuck claim so `bd ready` lists the issue again
+#   HERMES_KEEP_AWAKE=1          hold an idle-sleep inhibitor (caffeinate -i -w <this pid>; systemd-inhibit on
+#                                Linux) from the start to the end of the run, so a 300 s host sleep cannot
+#                                lose the model's turn lease; logs KEEP_AWAKE=...; 0 = off (lib/keep_awake.sh)
 #   HERMES_REPO=/path            act on this repo instead of the current directory
 #   HERMES_LOG_DIR=/path         logs (default <repo>/logs; git-ignore it)
 #   HERMES_TS_MIN_GAP=2          seconds of silence before a "(+Ns)" elapsed line
@@ -109,6 +112,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/gate.sh" # hh_gate_command / hh_gate_run: the quality gate after a PR (bead 27z)
 # shellcheck source=../lib/token_check.sh
 . "$HARNESS_HOME/lib/token_check.sh" # hh_token_check_*: is GH_TOKEN usable in the sandbox, before any claim (bead a0s)
+# shellcheck source=../lib/keep_awake.sh
+. "$HARNESS_HOME/lib/keep_awake.sh" # hh_keep_awake: no idle sleep while the loop runs (bead 9vr)
 # shellcheck source=../lib/opening.sh
 . "$HARNESS_HOME/lib/opening.sh" # hh_opening_run / hh_opening_prompt: sync, claim and branch before Hermes starts (bead vv3)
 # shellcheck source=../lib/notes_check.sh
@@ -184,6 +189,7 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT
+hh_keep_awake $$ # for the whole multi-bead run; ends with this process (caffeinate -w)
 # Beads this loop iteration claimed (`bd update <id> --claim`), recorded by
 # lib/hooks/bd_notes_guard.py, which blocks --append-notes on any other bead (incident
 # 2026-11-24: the PR link went to organize_music-b8p.25 instead of organize_music-225).

@@ -33,7 +33,11 @@ For unattended runs only.
 - Never force-push, except `--force-with-lease` to your `bd/<id>` branch after
   rebasing it on `origin/main`. Rebase only to resolve a conflict with `main`.
 - Never skip, delete or loosen a test to make the quality gate pass.
-- Add notes only with `bd update <id> --append-notes "<line>"`, never `--notes`.
+- **Never replace notes** (`bd update --notes` is blocked: it erases the PR link).
+  Only `bd update <id> --append-notes "<line>"`. To tick a checklist item,
+  append `- [x] <item>: <evidence>`; never rewrite old lines. Pass no `@file` to
+  a bd flag unless `bd <cmd> --help` says it reads files. After every bd write,
+  verify with `bd show <id>`; if it did not land, fix it or print `RUN_BLOCKED`.
 - **Copy bead ids, never retype them.**
 - Never write real host names, IP addresses, usernames or home or library paths
   into notes, PR text, commit messages or files: use the environment variable
@@ -55,7 +59,8 @@ step, do the steps from there on yourself; a claim it reports is already yours.
    `bd ready --json --exclude-type epic --exclude-label owner-present --sort priority`
    If your prompt gives another pick command, use that one; if it says
    `Work issue <id>`, take that issue.
-3. **Claim:** `bd update <id> --claim`, then `bd dolt push`. If the claim fails,
+3. **Claim:** `bd update <id> --claim --json`, then `bd dolt push` (so the host
+   sees the claim at once), then verify with `bd show <id>`. If the claim fails,
    sync and pick again.
 4. **Check the label:** if the bead has `review-fix`, follow
    `docs/AGENTS_REVIEW_FIX.md` **instead of steps 5 to 10**.
@@ -73,7 +78,10 @@ step, do the steps from there on yourself; a claim it reports is already yours.
 6. **Test first:** write the tests, see them fail, then write the code. Changes
    with no behavior to test (docs, config) need no new test.
    Run only the tests for the code you changed while iterating, and run the full
-   quality gate once, at the end (step 7).
+   quality gate once, at the end (step 7). At each milestone (tests written, tests
+   pass) run `bd update <id> --append-notes "PROGRESS: <milestone>"`: the
+   harness's time limit is extended while files are written, commits made or such
+   notes added. Scratch files in `/tmp` do not count.
 7. **Quality gate:** run the one in `AGENTS_LOCAL.md`. It must pass. After 3
    failed fix attempts, block the issue (blocker step): `environment` if the
    failure is outside your change, otherwise `requirements`.

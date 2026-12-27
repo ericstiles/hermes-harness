@@ -175,7 +175,7 @@ STUB_CYCLE_AT_PULL=3 hrun 2
 loaded=$(bash -c '. "$1/lib/code_stamp.sh"; hh_loaded_files "$1"' _ "$H")
 say "$loaded" | grep -qx 'sourced lib/requeue.sh' && say "$loaded" | grep -qx 'run lib/requeue.py' \
   && ok "requeue: the new files are part of the loaded code" || bad "requeue: loaded files" "$loaded"
-for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
+for doc in AGENTS.md; do
   missing=""
   for want in 'RUN_REQUEUED' 'RUN_BLOCKED' 'bd dep add <id> <blocker>' 'bd unclaim <id>' 'REQUEUED: blocked by <blocker>' 'Work issue <id>'; do
     grep -qF -- "$want" "$(workflow_doc "$doc")" || missing="$missing [$want]"
@@ -198,7 +198,7 @@ done
 G() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c user.name=t -c user.email=t@example.invalid \
       -c core.hooksPath=/dev/null -c init.templateDir= -c push.default=upstream "$@" >/dev/null 2>&1; }
 oid() { git -C "$tmp/o.git" rev-parse -q --verify "$1" 2>/dev/null; }
-for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
+for doc in AGENTS.md; do
   make=$(grep -oF -m 1 'git switch --no-track -c bd/<id> origin/main' "$(workflow_doc "$doc")" | head -n 1)
   push=$(grep -oF -m 1 'git push -u origin bd/<id>:refs/heads/bd/<id>' "$(workflow_doc "$doc")" | head -n 1)
   rm -rf "$tmp/o.git" "$tmp/c"; G init -q --bare -b main "$tmp/o.git"; G clone -q "$tmp/o.git" "$tmp/c"
@@ -223,7 +223,7 @@ say "$wrapup" | grep -qF 'git push origin <branch>:refs/heads/<branch>' && say "
   && say "$wrapup" | grep -qF 'bd/<T>' && say "$wrapup" | grep -qF 'bd/$id' \
   && ok "requeue: the wrap-up prompt names the right branch, review-fix too, and its destination" || bad "requeue: wrap-up push" "$wrapup"
 # --- review nits of PR #47 (hermes-harness-paf), in both workflow copies ---
-for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
+for doc in AGENTS.md; do
   loose=$(grep -nE 'git push[^`]*origin bd/<(T|id)>' "$(workflow_doc "$doc")" | grep -v ':refs/heads/bd/')
   [ -z "$loose" ] && [ "$(grep -cF 'git push origin bd/<T>:refs/heads/bd/<T>' "$(workflow_doc "$doc")")" -ge 3 ] \
     && grep -qF 'git push --force-with-lease origin bd/<T>:refs/heads/bd/<T>' "$(workflow_doc "$doc")" \
@@ -282,7 +282,7 @@ grep -n 'PROMPT_HEAD=' "$ROOT/bin/hermes-run" | grep -q . && ! grep -qF 'keep th
 # --- review-fix start (owner's decision on PR #47): get onto the PR branch without ever dropping a
 # commit. Runs the documented command from every state the shared clone can hold the branch in.
 start='git fetch origin && git switch bd/<T> && git pull --ff-only origin bd/<T>'
-for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
+for doc in AGENTS.md; do
   cmd=$(grep -oF -m 1 "$start" "$(workflow_doc "$doc")" | head -n 1); cmd=${cmd//<T>/om-t}
   rm -rf "$tmp/o.git" "$tmp/c" "$tmp/pr"
   G init -q --bare -b main "$tmp/o.git"; G clone -q "$tmp/o.git" "$tmp/pr"; echo a > "$tmp/pr/a"

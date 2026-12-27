@@ -46,7 +46,7 @@ eq "agent_stopped: HERMES_RESUME_ON_STOP=0 disables the resume" "$(grep -c '^her
 # every fresh run's prompt tells the agent nobody will answer
 grep '^hermes chat' "$STUB_LOG" | head -n 1 | grep -q 'No human is present' && ok "agent_stopped: the run prompt says no human is present" \
   || bad "agent_stopped: run prompt" "$(head -n 1 "$STUB_LOG")"
-grep -q 'No human is present' "$ROOT/templates/AGENTS_WORKFLOW.md" && ok "agent_stopped: AGENTS_WORKFLOW template has the no-questions rule" \
+grep -q 'No human is present' "$ROOT/AGENTS.md" && ok "agent_stopped: AGENTS.md has the no-questions rule" \
   || bad "agent_stopped: template rule" "missing"
 
 # supervise: a human decides, and is given the exact resume command

@@ -46,15 +46,15 @@ out=$(ng_payload terminal 'bd update om-1 --notes x' | HERMES_HARNESS_RUN=0 "$NG
 [ -z "$out" ] && ok "notes guard: HERMES_HARNESS_RUN=0 counts as outside" || bad "notes guard: =0" "$out"
 
 # The workflow template states the same rule the hook enforces (hermes-harness-xgc).
-TPL="$ROOT/templates/AGENTS_WORKFLOW.md"
+TPL="$ROOT/AGENTS.md"
 grep -q 'Never replace notes' "$TPL" && grep -q -- '--append-notes' "$TPL" \
-  && ok "template: notes are append-only" || bad "template: append-only rule" "missing"
+  && ok "AGENTS.md: notes are append-only" || bad "AGENTS.md: append-only rule" "missing"
 bad_notes=$(grep -nE -- '--notes[ =]' "$TPL" | grep -v 'Never replace notes' || true)
-[ -z "$bad_notes" ] && ok "template: --notes appears only in the prohibition" || bad "template: --notes use" "$bad_notes"
-grep -q -- '- \[x\]' "$TPL" && ok "template: tick a checklist item by appending a [x] line" || bad "template: tick rule" "missing"
-grep -q 'no `@file`' "$TPL" && ok "template: no @file on bd flags" || bad "template: @file rule" "missing"
-[ "$(grep -c 'verify with `bd show' "$TPL")" -ge 2 ] && ok "template: verify-after-write in the normal and review-fix paths" \
-  || bad "template: verify step" "$(grep -c 'verify with `bd show' "$TPL")"
+[ -z "$bad_notes" ] && ok "AGENTS.md: --notes appears only in the prohibition" || bad "AGENTS.md: --notes use" "$bad_notes"
+grep -q -- '- \[x\]' "$TPL" && ok "AGENTS.md: tick a checklist item by appending a [x] line" || bad "AGENTS.md: tick rule" "missing"
+grep -q 'no `@file`' "$TPL" && ok "AGENTS.md: no @file on bd flags" || bad "AGENTS.md: @file rule" "missing"
+[ "$(grep -c 'verify with `bd show' "$TPL")" -ge 2 ] && ok "AGENTS.md: verify-after-write in the normal and review-fix paths" \
+  || bad "AGENTS.md: verify step" "$(grep -c 'verify with `bd show' "$TPL")"
 
 out=$(printf 'not json' | HERMES_HARNESS_RUN=1 "$NG" 2>&1 >/dev/null); rc=$?
 [ $rc -eq 0 ] && say "$out" | grep -q 'bd_notes_guard' && ok "notes guard: malformed payload fails open with a log line" \

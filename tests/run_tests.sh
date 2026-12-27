@@ -366,6 +366,7 @@ child_tests "opening-save" "$HERE/opening_save_tests.sh"
 child_tests "token-check" "$HERE/token_check_tests.sh"
 child_tests "token-heal" "$HERE/token_heal_tests.sh"
 child_tests "keep-awake" "$HERE/keep_awake_tests.sh"
+child_tests "wip-save" "$HERE/wip_save_tests.sh"
 child_tests "copy-prompt" "$HERE/copy_prompt_tests.sh"
 # --- the issue template and the runbook cut turns: name the gate command, narrow tests while iterating (bead uwy) ---
 issue_text=$(tr '\n' ' ' < "$ROOT/docs/AGENTS_NEW_ISSUE.md" | tr -s ' ')

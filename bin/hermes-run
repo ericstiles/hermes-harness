@@ -341,7 +341,11 @@ unclaim_stale() { # <logfile>
   if bd list --status=in_progress 2>/dev/null | grep -q "$id"; then
     if uerr=$(bd unclaim "$id" 2>&1 >/dev/null); then
       echo "released stale claim on $id"; bd dolt push >/dev/null 2>&1 || echo "warning: bd dolt push failed (unclaim is local only)"
-    else echo "warning: bd unclaim $id failed${uerr:+: $(printf '%s' "$uerr" | head -n 1)}"; fi
+    else
+      uerr=$(printf '%s' "$uerr" | head -n 1)
+      echo "warning: bd unclaim $id failed${uerr:+: $uerr}"
+      echo "WHY: the claim on $id was not released (bd unclaim failed${uerr:+: $uerr}); check bd show $id" | tee -a "$1"
+    fi
   else
     echo "note: $id is not in_progress in beads; nothing to release"
   fi
@@ -423,7 +427,7 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   ctx_line=$(context_line "$sid")
   echo "$ctx_line" | tee -a "$log"
   hh_stamp_line "$ctx_line" "$STAMP_ID" >> "$timed" 2>/dev/null || true
-  why_line=$(hh_why_line "$log" "$sid")
+  why_line=$(hh_why_line "$log" "$sid" "$timed")
   if [ -n "$why_line" ]; then echo "$why_line" | tee -a "$log"; hh_stamp_line "$why_line" "$STAMP_ID" >> "$timed" 2>/dev/null || true; fi
   echo "RUN_RESULT=$class" | tee -a "$log"
   issue=$(claimed_issue "$log")

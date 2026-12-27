@@ -234,6 +234,35 @@ def stall_line(waited: float, last: float, any_output: bool, bead: Optional[str]
     return "%s no output for %s (%s)\n" % (fmt_stamp(time.time(), bead), fmt_stall(waited), since)
 
 
+class TracebackFold:
+    """Folds a Hermes KeyboardInterrupt traceback (its reaction to the watchdog's SIGINT, about 25 lines) into one
+    line for the terminal and the timed log; the raw log is written before this filter and keeps every line (bead pfw3).
+    Any other traceback passes through unchanged. A traceback runs from `Traceback (most recent call last):` over
+    indented or blank lines to its first unindented line, the exception line."""
+
+    def __init__(self) -> None:
+        self.held: List[str] = []
+
+    def feed(self, line: str) -> List[str]:
+        if not self.held:
+            if line.startswith("Traceback (most recent call last):"):
+                self.held = [line]
+                return []
+            return [line]
+        if not line.strip() or line[:1] in (" ", "\t") or line.startswith("Traceback ("):
+            self.held.append(line)
+            return []
+        held, self.held = self.held + [line], []
+        if line.strip() == "KeyboardInterrupt" or line.startswith("KeyboardInterrupt:"):
+            return ["KeyboardInterrupt traceback folded (%d lines): Hermes reacting to the stop signal; "
+                    "the raw log has all of it" % len(held)]
+        return held
+
+    def flush(self) -> List[str]:
+        held, self.held = self.held, []
+        return held
+
+
 def run(
     reader: LineReader,
     sinks: List[Sink],
@@ -243,6 +272,22 @@ def run(
     bead: Optional[str] = None,
 ) -> None:
     prev = None
+    folder = TracebackFold()
+
+    def emit(line: str, prev: Optional[float], bead: Optional[str]) -> Tuple[Optional[float], Optional[str]]:
+        bead = claimed_bead(line, bead)
+        try:
+            now = clock()
+            emitted = format_line(line, now, prev, min_gap, bead)
+            prev = now
+        except Exception as err:  # never lose a line: pass it through raw
+            warn("could not timestamp a line (%s); passing it through" % err)
+            emitted = [line]
+        text = "".join(item + "\n" for item in emitted)
+        for sink in sinks:
+            sink.write(text)
+        return prev, bead
+
     quiet_since, last_wall, any_output, warned = time.monotonic(), time.time(), False, 0
     while True:
         timeout = None
@@ -255,20 +300,13 @@ def run(
                 sink.write(stall_line(stall * warned, last_wall, any_output, bead))
             continue
         if not raw:
+            for shown in folder.flush():
+                prev, bead = emit(shown, prev, bead)
             return
         quiet_since, last_wall, any_output, warned = time.monotonic(), time.time(), True, 0
         line = raw.decode("utf-8", errors="replace").rstrip("\n").replace("\r", "")
-        bead = claimed_bead(line, bead)
-        try:
-            now = clock()
-            emitted = format_line(line, now, prev, min_gap, bead)
-            prev = now
-        except Exception as err:  # never lose a line: pass it through raw
-            warn("could not timestamp a line (%s); passing it through" % err)
-            emitted = [line]
-        text = "".join(item + "\n" for item in emitted)
-        for sink in sinks:
-            sink.write(text)
+        for shown in folder.feed(line):
+            prev, bead = emit(shown, prev, bead)
 
 
 def parse_args(argv: List[str]) -> Tuple[Optional[str], Optional[str]]:

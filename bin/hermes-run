@@ -39,6 +39,9 @@
 #                                WIP_SAVED:; if that fails the loop stops as WIP_SAVE_FAILED; 0 = off (lib/wipsave.sh)
 #   HERMES_REPO=/path            act on this repo instead of the current directory
 #   HERMES_LOG_DIR=/path         logs (default <repo>/logs; git-ignore it)
+#   HERMES_WORKER=<id>           a second loop in the same repo, e.g. on another model (HERMES_ARGS="--provider <p> -m <model>"):
+#                                lowercase letters and digits. It gets its own lock, claims and logs (<logs>/worker-<id>/) and its
+#                                own sandbox clone /workspace/<repo>-<id>; --clean resets only that clone. Empty/unset: as always.
 #   HERMES_TS_MIN_GAP=2          seconds of silence before a "(+Ns)" elapsed line
 #   HERMES_BEADS_TIMEOUT=15s     time limit for each `bd` call behind the BEADS: lines, the pick,
 #                                the skip list, the requeue chain (lib/requeue.py) and parking a
@@ -153,7 +156,7 @@ done
 # owner/name: $GITHUB_REPO, else parsed from the origin remote (see lib/common.sh)
 hh_github_repo || { echo "GITHUB_REPO is not set and no origin remote was found in $REPO_ROOT. Fix: export GITHUB_REPO=owner/name, or git remote add origin <url>" >&2; exit 2; }
 REPO=$GITHUB_REPO
-NAME=${REPO##*/}
+NAME=${REPO##*/}${HERMES_WORKER:+-$HERMES_WORKER} # a worker has its own sandbox clone, /workspace/<name>-<id> (bead oqn)
 TIMEOUT=${RUN_TIMEOUT:-90m}
 RETRY=${HERMES_RETRY_ON_TIMEOUT:-0}
 UNCLAIM=${HERMES_UNCLAIM_ON_TIMEOUT:-1}
@@ -217,7 +220,7 @@ NO_HUMAN="No human is present and nobody will answer questions: never ask one or
 confirmation; a reply without a tool call ends the session. Only stop when the PR URL is printed, \
 or after printing RUN_BLOCKED, RUN_REQUEUED or NO_READY_WORK on its own line."
 PROMPT_HEAD="Follow AGENTS.md \"Autonomous Beads workflow\" for the repo in /workspace/$NAME \
-(clone $REPO with gh if missing; otherwise run: git fetch origin && git checkout --detach origin/main \
+(clone $REPO with gh${HERMES_WORKER:+ into /workspace/$NAME} if missing; otherwise run: git fetch origin && git checkout --detach origin/main \
 ; never delete uncommitted work). If the tree is not clean, do not carry it into your issue: commit it as WIP \
 on the branch it is on, push that branch, then start your issue from a clean origin/main. A new issue always \
 starts on a new branch bd/<id> from origin/main in a clean tree: never continue new work on another issue's \

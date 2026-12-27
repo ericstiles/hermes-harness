@@ -34,6 +34,7 @@ source_env_if_exists .envrc.local
 # export HERMES_CONTINUE_ON_BLOCKED=1    # after RUN_BLOCKED, park the issue and go on; 0 = stop
 # export HERMES_MAX_BLOCKED_IN_A_ROW=2   # this many blocked runs in a row stop the loop
 # export HERMES_ARGS="--provider ollama-launch -m qwen3.8:27b-mlx"  # extra `hermes chat` args (default: Hermes' config)
+# export HERMES_WORKER=b                 # a second loop in this repo: own lock, logs and sandbox clone (lowercase letters, digits)
 
 # --- logs and the timed run log ---
 # export HERMES_LOG_DIR="$PWD/logs"      # run logs (default <repo>/logs; git-ignored by hermes-setup)

@@ -109,6 +109,9 @@ elif args[:1] == ["list"] and "--status=in_progress" in args:
     for b in beads.values():
         if b["status"] == "in_progress":
             print(f"◐ {b['id']} P{b['priority']} stub")
+elif args[:1] == ["unclaim"] and os.environ.get("STUB_UNCLAIM_FAIL") == "1":
+    print("Error: claim is held by another lease", file=sys.stderr)
+    sys.exit(1)
 elif args[:1] == ["unclaim"] and len(args) > 1 and args[1] in beads:
     with open(os.path.join(db, args[1] + ".json"), "w") as f:
         json.dump({**beads[args[1]], "status": "open"}, f)

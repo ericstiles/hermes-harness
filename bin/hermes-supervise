@@ -47,6 +47,7 @@
 #                    DONE. An AUTO_RELAUNCH, or another reason to ask, keeps its ACTION/NEXT/WHY and
 #                    lists the issues as ALSO=<ids>.
 #   NOTES_LOST       ASK_HUMAN with the bd commands that restore the PR link.
+#   WIP_SAVE_FAILED  ASK_HUMAN: hermes-run could not commit and push a stopped run's uncommitted work.
 # Hard limit: 3 automatic relaunches per issue per day (counted in
 # <logs>/.relaunches, written by hermes-launch). Never prints GH_TOKEN.
 set -uo pipefail
@@ -167,6 +168,8 @@ case "$class" in
       -e 's/^NOTES_CHECK: \([^ ]*\) status [^ ]*, expected in_progress$/bd update \1 --status in_progress/p' \
       | sort -u | paste -sd ';' - | sed 's/;/; /g')
     why="the run opened its PR but the bead lost its PR link, so hermes-review will refuse the PR. Check with bd show, then repair: ${fixes:-see the NOTES_CHECK lines}" ;;
+  WIP_SAVE_FAILED) # written by hermes-run from lib/wipsave.sh: the stopped run's dirty tree could not be pushed
+    why="hermes-run could not commit and push the uncommitted work a stopped run left in the sandbox clone (see the WIP_SAVE_FAILED line and the wipsave-*.txt it names). Nothing was deleted and the claim is kept. Fix the push (git remote, auth, branch protection) or save it by hand in the clone, then bd unclaim ${issue:-<id>} and relaunch" ;;
   *)          why="unclassified; read the evidence" ;;
 esac
 # issues the loop parked as blocked (bead yiv); went_on=1 when the last run's issue was parked: its

@@ -105,6 +105,13 @@ elif args[:1] == ["list"] and "--all" in args:
     if os.environ.get("STUB_SNAPSHOT_FAIL") == "1":
         sys.exit(1)
     print(json.dumps([flat(b) for b in beads.values()]))
+elif args[:1] == ["list"] and "--status=in_progress" in args:
+    for b in beads.values():
+        if b["status"] == "in_progress":
+            print(f"◐ {b['id']} P{b['priority']} stub")
+elif args[:1] == ["unclaim"] and len(args) > 1 and args[1] in beads:
+    with open(os.path.join(db, args[1] + ".json"), "w") as f:
+        json.dump({**beads[args[1]], "status": "open"}, f)
 elif args[:1] == ["show"]:
     if args[1] not in beads:
         sys.exit(1)
@@ -170,6 +177,8 @@ n=$(cat "$STUB_COUNT" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_C
 [ -f "$STUB_PLAN/$n.sh" ] && sh "$STUB_PLAN/$n.sh" >/dev/null
 if [ -f "$STUB_PLAN/$n" ]; then cat "$STUB_PLAN/$n"
 else echo "PR https://github.com/o/r/pull/1"; echo; echo "Resume this session with:"; fi
+# STUB_HANG_FIRST=1: chat 1 prints its plan, then hangs until the time limit kills it (a TIMEOUT run)
+[ "$n" = 1 ] && [ "${STUB_HANG_FIRST:-0}" = 1 ] && sleep 30
 exit 0
 S
 printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/docker"; printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/ps"

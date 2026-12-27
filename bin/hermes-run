@@ -34,6 +34,9 @@
 #   HERMES_KEEP_AWAKE=1          hold an idle-sleep inhibitor (caffeinate -i -w <this pid>; systemd-inhibit on
 #                                Linux) from the start to the end of the run, so a 300 s host sleep cannot
 #                                lose the model's turn lease; logs KEEP_AWAKE=...; 0 = off (lib/keep_awake.sh)
+#   HERMES_WIP_SAVE=1            after a TIMEOUT, crash or turn limit, commit and push the sandbox clone's uncommitted
+#                                work itself (wip(<id>) on bd/<id>, else wip/<UTC time>), add a "WIP:" note and log
+#                                WIP_SAVED:; if that fails the loop stops as WIP_SAVE_FAILED; 0 = off (lib/wipsave.sh)
 #   HERMES_REPO=/path            act on this repo instead of the current directory
 #   HERMES_LOG_DIR=/path         logs (default <repo>/logs; git-ignore it)
 #   HERMES_TS_MIN_GAP=2          seconds of silence before a "(+Ns)" elapsed line
@@ -116,6 +119,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/keep_awake.sh" # hh_keep_awake: no idle sleep while the loop runs (bead 9vr)
 # shellcheck source=../lib/opening.sh
 . "$HARNESS_HOME/lib/opening.sh" # hh_opening_run / hh_opening_prompt: sync, claim and branch before Hermes starts (bead vv3)
+# shellcheck source=../lib/wipsave.sh
+. "$HARNESS_HOME/lib/wipsave.sh" # hh_wipsave_run: commit and push a stopped run's dirty tree, no model (bead y09)
 # shellcheck source=../lib/notes_check.sh
 . "$HARNESS_HOME/lib/notes_check.sh"
 # shellcheck source=../lib/wrapup.sh
@@ -590,9 +595,36 @@ wrap_up() { # <log with the claim> [session id, when already known]
   class=$failed
 }
 
+# Commit and push what a stopped run left uncommitted in the sandbox clone, with no model call (bead y09).
+# Returns 1 and ends the run as WIP_SAVE_FAILED when it could not: the files stay where they are, the claim
+# stays, and the loop stops so a person looks before anything else touches the clone.
+wip_save() { # <log with the claim> <why: the run's class>
+  [ "${HERMES_WIP_SAVE:-1}" != 0 ] || return 0
+  local id out rc br note
+  id=$(claimed_issue "$1"); out="$LOG_DIR/wipsave-$(date +%Y%m%d-%H%M%S).txt"
+  [ -n "$IMAGE" ] || return 0
+  hh_wipsave_run "$IMAGE" "$NAME" "${id:-unknown}" "$2" 5m "$out"; rc=$?
+  case $rc in
+    0) br=$(hh_wipsave_field "$out" BRANCH)
+       [ -n "$br" ] || return 0 # nothing uncommitted
+       loop_say "WIP_SAVED: $br $(hh_wipsave_field "$out" COMMIT) $(hh_wipsave_field "$out" PATHS) paths (saved by hermes-run after $2, no model)"
+       note="WIP: $br - saved by hermes-run after $2: $(hh_wipsave_field "$out" FILES)"
+       if [ -n "$id" ] && bd update "$id" --append-notes "$note" >/dev/null 2>&1; then bd dolt push >/dev/null 2>&1 || true
+       else echo "warning: could not add the WIP: note to ${id:-the issue}: $note"; fi
+       return 0 ;;
+    2) echo "note: no sandbox clone to look in; could not check for unsaved work"; return 0 ;;
+  esac
+  loop_say "WIP_SAVE_FAILED: could not commit and push the uncommitted work in /workspace/$NAME (exit $rc); the files are untouched. Details: $out"
+  echo "RUN_RESULT=WIP_SAVE_FAILED" | tee -a "$log"
+  hh_stamp_line "RUN_RESULT=WIP_SAVE_FAILED" "$STAMP_ID" >> "$timed" 2>/dev/null || true
+  class=WIP_SAVE_FAILED
+  return 1
+}
+
 # Save what a failed run did, then release its claim.
 save_and_release() { # <log with the claim> [session id]
   case "$class" in TIMEOUT|AGENT_CRASHED|TURN_LIMIT) ;; *) return 0 ;; esac
+  wip_save "$1" "$class" || return 0
   wrap_up "$@"
   unclaim_stale "$1"
 }
@@ -810,6 +842,7 @@ for i in $(seq 1 "$MAX"); do
     MODEL_API_ERROR) echo "Agent made no progress (model/API error) — stopping. See $log"; break ;;
     MODEL_OOM) echo "The model server ran out of memory — stopping; a relaunch would hit the same wall. Fix one, then relaunch: free memory (quit other apps), restart the model server, lower the context (model.context_length / the server's --context-window), or use a q8 KV cache. See $log"; break ;;
     TIMEOUT) echo "Run timed out — stopping. See $log"; break ;;
+    WIP_SAVE_FAILED) echo "The run's uncommitted work could not be committed and pushed (WIP_SAVE_FAILED above) — stopping; nothing was deleted and the claim is kept. See $log"; break ;;
     TURN_LIMIT) echo "The session used its whole tool-call budget ($(sed -n 's/^STOP_REASON: //p' "$claim_log" | tail -n 1)) — the issue is probably too big: split it. Stopping. See $claim_log"; break ;;
     AGENT_CRASHED) echo "Hermes crashed (traceback in the log) — stopping. See $claim_log"; break ;;
     AGENT_STOPPED) echo "Agent stopped mid-issue without a PR — stopping. Read the end of $log, then resume by hand: hermes --resume $(session_id "$log")"; break ;;

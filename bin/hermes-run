@@ -123,6 +123,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/why.sh" # hh_why_line: one line saying why the watchdog stopped a run (bead r8d)
 # shellcheck source=../lib/durations.sh
 . "$HARNESS_HOME/lib/durations.sh" # hh_duration_record: one JSON line per run in bead-durations.jsonl (bead d5u)
+# shellcheck source=../lib/host_slept.sh
+. "$HARNESS_HOME/lib/host_slept.sh" # hh_host_slept: a run lost to host sleep (bead 1kn)
 # shellcheck source=../lib/wipsave.sh
 . "$HARNESS_HOME/lib/wipsave.sh" # hh_wipsave_run: commit and push a stopped run's dirty tree, no model (bead y09)
 # shellcheck source=../lib/notes_check.sh
@@ -413,7 +415,7 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   # Why Hermes stopped (agent.log "Turn ended"), before RUN_RESULT so the classifier can use it.
   [ -n "$STAMP_ID" ] || STAMP_ID=$(claimed_issue "$log") # as tsfilter.py ended: --id, else 1st claim
   # seen_sids: every session id of this loop so far, which the fallback must not hand back (beads g16, 3ow).
-  local sid stop_line ctx_line stop_reason why_line; sid=$(find_session); cur_sid=$sid; [ -z "$sid" ] || seen_sids="${seen_sids:-} $sid"
+  local sid stop_line ctx_line stop_reason why_line slept; sid=$(find_session); cur_sid=$sid; [ -z "$sid" ] || seen_sids="${seen_sids:-} $sid"
   stop_reason=$([ -n "$sid" ] && hh_stop_reason "$sid" || echo unknown)
   # An empty or unmatched id must not be silent (bead ouj): say which step found nothing (terminal only: the
   # raw run log's layout is fixed).
@@ -422,6 +424,8 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   stop_line="STOP_REASON: $stop_reason"
   echo "$stop_line" | tee -a "$log"
   hh_stamp_line "$stop_line" "$STAMP_ID" >> "$timed" 2>/dev/null || true
+  slept=$(hh_host_slept "$log")
+  if [ -n "$slept" ]; then echo "HOST_SLEPT: ${slept}s" | tee -a "$log"; hh_stamp_line "HOST_SLEPT: ${slept}s" "$STAMP_ID" >> "$timed" 2>/dev/null || true; fi
   class=$(hermes_classify "$log" "$status")
   # Token usage AFTER classification (it cannot affect the class) and before RUN_RESULT (last).
   ctx_line=$(context_line "$sid")

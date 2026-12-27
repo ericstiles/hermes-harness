@@ -26,6 +26,12 @@ hh_repo() { # -> sets REPO_ROOT and LOG_DIR; returns 2 when no target repo
       echo "not inside a git repo: cd into the target repo or set HERMES_REPO=/path/to/repo" >&2; return 2; }
   fi
   LOG_DIR=${HERMES_LOG_DIR:-$REPO_ROOT/logs}
+  # HERMES_WORKER=<id> (bead oqn): a second loop in this repo keeps its lock, claims, logs and sandbox clone apart
+  # from the default one's. Its logs go in <logs>/worker-<id>/ so the lock and every log name need no change.
+  if [ "${HERMES_WORKER+set}" = set ]; then
+    [[ ${HERMES_WORKER} =~ ^[a-z0-9]+$ ]] || { echo "HERMES_WORKER='${HERMES_WORKER}' is not valid: use lowercase letters and digits only" >&2; return 2; }
+    LOG_DIR=$LOG_DIR/worker-$HERMES_WORKER
+  fi
 }
 
 # Processes that mean "a Hermes run is active" (one local model: one run at a time, across repos).

@@ -61,3 +61,36 @@ say "$out" | grep -q "hermes-run' --clean 10" && ok "launch --clean passes the f
 out=$(cd "$W" && GH_TOKEN=x "$BIN/hermes-launch" --help 2>&1)
 say "$out" | grep -q -- '--clean' && ok "launch --help documents --clean" || bad "launch help --clean" "$out"
 rm -rf "$W/logs"
+
+# --- HERMES_WORKER (bead oqn): a second loop in the same repo, with its own lock, logs and sandbox clone ---
+other_clone() { execs | grep -E "/workspace/widgets([^-a-z0-9]|$)"; } # a path of the DEFAULT clone
+fresh
+out=$(HERMES_WORKER=b STUB_FIXTURE="$FX/ok_done.log" STUB_CONTAINERS=c1 runit "$BIN/hermes-run" --clean 1 2>&1); rc=$?
+execs | grep -q '/workspace/widgets-b' && [ -z "$(other_clone)" ] \
+  && ok "worker: --clean resets /workspace/<name>-b only, never the default clone" || bad "worker: clone path" "$(execs)"
+[ "$rc" = 0 ] && ls "$W"/logs/worker-b/run-*.log >/dev/null 2>&1 && [ -z "$(ls "$W"/logs/run-*.log 2>/dev/null)" ] && [ ! -e "$W/logs/worker-b/.run-beads.lock" ] \
+  && ok "worker: its logs are under logs/worker-b/ and its lock is removed on exit" || bad "worker: logs or lock" "$rc $(ls -a "$W/logs" "$W/logs/worker-b" 2>&1)"
+fresh; STUB_FIXTURE="$FX/ok_done.log" STUB_CONTAINERS=c1 runit "$BIN/hermes-run" --clean 1 >/dev/null 2>&1
+execs | grep -q '/workspace/widgets' && ! execs | grep -q 'widgets-' && ls "$W"/logs/run-*.log >/dev/null 2>&1 \
+  && ok "worker: with HERMES_WORKER unset the default clone and logs are unchanged" || bad "worker: default regression" "$(execs)"
+
+fresh; sleep 60 & holder=$!; mkdir -p "$W/logs/worker-a/.run-beads.lock"; echo "$holder" > "$W/logs/worker-a/.run-beads.lock/pid"
+out=$(HERMES_WORKER=a STUB_FIXTURE="$FX/ok_done.log" runit "$BIN/hermes-run" 1 2>&1); rc=$?
+[ "$rc" = 3 ] && say "$out" | grep -q "pid $holder" && [ "$(chats)" = 0 ] \
+  && ok "worker: a second launch with the same id is refused (exit 3) and names the pid" || bad "worker: same id" "$rc $out"
+out=$(HERMES_WORKER=b STUB_FIXTURE="$FX/ok_done.log" runit "$BIN/hermes-run" 1 2>&1); rc=$?
+[ "$rc" = 0 ] && [ "$(chats)" = 1 ] && ok "worker: another id starts while worker a is running" || bad "worker: second worker" "$rc $out"
+out=$(STUB_FIXTURE="$FX/ok_done.log" runit "$BIN/hermes-run" 1 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "worker: the default loop starts while a worker is running" || bad "worker: default beside worker" "$rc $out"
+mkdir -p "$W/logs/.run-beads.lock"; echo "$holder" > "$W/logs/.run-beads.lock/pid"
+out=$(cd "$W" && "$BIN/hermes-status" 2>&1)
+say "$out" | grep -q "^default: running (pid $holder)" && say "$out" | grep -q "^worker a: running (pid $holder)" && say "$out" | grep -q '^worker b: not running' \
+  && ok "worker: hermes-status lists the default loop and each worker" || bad "worker: status" "$(say "$out" | sed -n '/== loops/,/== latest/p')"
+kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+
+for id in A a/b a.b ''; do
+  fresh; out=$(HERMES_WORKER="$id" STUB_FIXTURE="$FX/ok_done.log" runit "$BIN/hermes-run" 1 2>&1); rc=$?
+  [ "$rc" = 2 ] && [ "$(chats)" = 0 ] && say "$out" | grep -q 'HERMES_WORKER=' \
+    && ok "worker: HERMES_WORKER='$id' is rejected (exit 2, no run)" || bad "worker: invalid '$id'" "$rc $out"
+done
+rm -rf "$W/logs"

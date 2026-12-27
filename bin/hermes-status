@@ -81,6 +81,17 @@ hdr "active run"
 procs=$(hh_active_procs pid,etime,command | cut -c1-140)
 if [ -n "$procs" ]; then echo "RUNNING:"; echo "$procs"; ACTIVE=1; else echo "no hermes-run / hermes chat process"; ACTIVE=0; fi
 
+# every loop of this repo: the default one and each HERMES_WORKER (bead oqn); HERMES_WORKER set here picks its own logs below
+base=$LOG_DIR; case $base in */worker-*) base=${base%/worker-*} ;; esac
+hdr "loops"
+for d in "$base" "$base"/worker-*; do
+  [ -d "$d" ] || continue
+  case $d in */worker-*) who="worker ${d##*/worker-}" ;; *) who=default ;; esac
+  [ "$who" != default ] || [ -e "$d/.run-beads.lock" ] || [ -n "$(ls "$d"/*.log 2>/dev/null)" ] || continue
+  pid=$(cat "$d/.run-beads.lock/pid" 2>/dev/null || true)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "$who: running (pid $pid)"; else echo "$who: not running"; fi
+done
+
 hdr "latest log"
 newest=$(ls -t "$LOG_DIR"/*.log 2>/dev/null | head -n 1)
 if [ -n "$newest" ]; then

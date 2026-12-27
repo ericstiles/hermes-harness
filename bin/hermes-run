@@ -121,6 +121,8 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/opening.sh" # hh_opening_run / hh_opening_prompt: sync, claim and branch before Hermes starts (bead vv3)
 # shellcheck source=../lib/why.sh
 . "$HARNESS_HOME/lib/why.sh" # hh_why_line: one line saying why the watchdog stopped a run (bead r8d)
+# shellcheck source=../lib/durations.sh
+. "$HARNESS_HOME/lib/durations.sh" # hh_duration_record: one JSON line per run in bead-durations.jsonl (bead d5u)
 # shellcheck source=../lib/wipsave.sh
 . "$HARNESS_HOME/lib/wipsave.sh" # hh_wipsave_run: commit and push a stopped run's dirty tree, no model (bead y09)
 # shellcheck source=../lib/notes_check.sh
@@ -428,6 +430,8 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   RUN_TIME_LINE="RUN_TIME start=$(hh_hms "$start") end=$(hh_hms "$end") elapsed=$(hh_elapsed $((end - start))) issue=${issue:-unknown}"
   echo "$RUN_TIME_LINE"
   { hh_stamp_line "RUN_RESULT=$class" "$STAMP_ID"; hh_stamp_line "$RUN_TIME_LINE" "$STAMP_ID"; } >> "$timed" 2>/dev/null || true
+  # the issue the run was told to work counts when the agent names none (hermes-run picked it: run_pick)
+  hh_duration_record "$LOG_DIR/bead-durations.jsonl" "${issue:-${run_pick:-}}" "$start" "$end" "$class" "${log#"$REPO_ROOT"/}" "${MODEL:-}" "$log"
   runs=$((runs + 1))
 }
 

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# hermes-durations — per-bead total time, number of runs and last result, from the log dir's bead-durations.jsonl.
+#
+# Usage: hermes-durations [--since ISO-DATE] [FILE]   (run from the target repo; FILE defaults to <log dir>/bead-durations.jsonl)
+# Env (optional): HERMES_LOG_DIR (default <repo>/logs)
+# Read-only. Sorted by total time, biggest first.
+set -uo pipefail
+_s=${BASH_SOURCE[0]}
+while [ -h "$_s" ]; do _d=$(cd "$(dirname "$_s")" && pwd); _s=$(readlink "$_s"); case $_s in /*) ;; *) _s="$_d/$_s" ;; esac; done
+HARNESS_HOME=$(cd "$(dirname "$_s")/.." && pwd)
+case ${1:-} in -h|--help) sed -n '2,6p' "$_s" | cut -c3-; exit 0 ;; esac
+args=(); [ "${1:-}" != --since ] || { args=(--since "${2:?--since needs a date}"); shift 2; }
+file=${1:-${HERMES_LOG_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)/logs}/bead-durations.jsonl}
+[ -r "$file" ] || { echo "hermes-durations: no such file: $file" >&2; exit 1; }
+exec python3 "$HARNESS_HOME/lib/durations.py" summary ${args[@]+"${args[@]}"} "$file"

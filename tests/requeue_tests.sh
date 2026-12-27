@@ -266,9 +266,18 @@ G -C "$tmp/c" switch -q --no-track -c bd/om-y; G -C "$tmp/c" push -q -u origin b
 newer v4; refreshes "on a pushed bd branch" v4
 echo mine > "$tmp/c/AGENTS.md"; newer v5
 G -C "$tmp/c" fetch -q origin; ! G -C "$tmp/c" checkout --detach origin/main && [ "$(cat "$tmp/c/AGENTS.md")" = mine ] \
-  && prompt 1 | grep -qF 'never discard uncommitted changes' \
-  && ok "run prompt: uncommitted changes are kept, and the prompt says never to discard them" \
+  && prompt 1 | grep -qF 'never delete uncommitted work' \
+  && ok "run prompt: uncommitted changes are kept, and the prompt says never to delete them" \
   || bad "run prompt: dirty clone" "$(cat "$tmp/c/AGENTS.md")"
+# jrn: the prompt says where leftover changes go, not only what not to do with them. Both prompts
+# share PROMPT_HEAD, so the run's real prompt and the source are checked.
+prompt 1 | grep -qF 'commit it as WIP on the branch it is on' \
+  && prompt 1 | grep -qF 'never delete uncommitted work' && ! prompt 1 | grep -qF 'keep them and go on' \
+  && ok "run prompt: leftover changes are committed as WIP on their own branch, never carried" \
+  || bad "run prompt: leftover changes clause" "$(prompt 1)"
+grep -n 'PROMPT_HEAD=' "$ROOT/bin/hermes-run" | grep -q . && ! grep -qF 'keep them and go on' "$ROOT/bin/hermes-run" \
+  && ok "run prompt: the old 'keep them and go on' clause is gone from bin/hermes-run" \
+  || bad "run prompt: old clause still in bin/hermes-run"
 
 # --- review-fix start (owner's decision on PR #47): get onto the PR branch without ever dropping a
 # commit. Runs the documented command from every state the shared clone can hold the branch in.

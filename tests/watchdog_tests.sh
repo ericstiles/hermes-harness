@@ -42,5 +42,5 @@ STUB_WRITES="/tmp/probe.py 8" RUN_TIMEOUT=1s HERMES_EXTEND=1s HERMES_WRAPUP_TIME
 out=$(HERMES_LOG_DIR="$W/logs" runit "$BIN/hermes-supervise")
 say "$out" | grep -q '^WATCHDOG=WATCHDOG: NO_PROGRESS' && ok "supervise: shows the watchdog's last decision" || bad "supervise: watchdog" "$out"
 
-grep -q 'PROGRESS:' "$ROOT/templates/AGENTS_WORKFLOW.md" && ok "template: PROGRESS: notes at milestones" || bad "template: PROGRESS rule" "missing"
+grep -q 'PROGRESS:' "$ROOT/AGENTS.md" && ok "AGENTS.md: PROGRESS: notes at milestones" || bad "AGENTS.md: PROGRESS rule" "missing"
 rm -rf "$W/logs"

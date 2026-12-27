@@ -117,7 +117,7 @@ say "$s" | grep -q 'unavailable: .*HERMES_EXCLUDE_LABELS' && say "$s" | grep -q 
 # --- help and the workflow text ---
 say "$("$BIN/hermes-run" --help)" | grep -q 'HERMES_EXCLUDE_LABELS=owner-present' \
   && ok "exclude: hermes-run --help documents the setting" || bad "exclude: help" "no HERMES_EXCLUDE_LABELS"
-for doc in AGENTS.md templates/AGENTS_WORKFLOW.md; do
+for doc in AGENTS.md; do
   text=$(tr '\n' ' ' < "$(workflow_doc "$doc")" | tr -s ' ')
   say "$text" | grep -qF "\`$STEP1\`" && say "$text" | grep -qF 'If your prompt gives another pick command, use that one' \
     && [ -z "$(say "$text" | grep -oE 'bd ready.{0,80}' | grep -vF -- '--exclude-label owner-present')" ] \

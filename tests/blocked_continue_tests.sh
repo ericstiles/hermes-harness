@@ -305,7 +305,7 @@ hrun 3
   && ok "requeue: a refused requeue still stops the loop and parks nothing" || bad "requeue: refused parked" "chats=$(chats) $(say "$out" | tail -6)"
 
 # --- the workflow text and the settings are documented ---
-for f in AGENTS.md templates/AGENTS_WORKFLOW.md; do
+for f in AGENTS.md; do
   text=$(tr '\n' ' ' < "$(workflow_doc "$f")" | tr -s ' ')
   # every blocking command uses the format (the runbook writes it once, in its blocker step, and its
   # other block points send the agent there; the full workflow template repeats it at each one)

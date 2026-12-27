@@ -116,9 +116,9 @@ say "$out" | grep -q '^ACTION=AUTO_RELAUNCH$' && say "$out" | grep -q -- '--reas
   && say "$out" | grep -q '^WHY=.*sqlite3.OperationalError: database is locked' \
   && ok "supervise: crash -> AUTO_RELAUNCH, names the exception" || bad "supervise: crash" "$out"
 
-# --- template: the claim is synced at once, and a WIP branch is continued, not restarted ---
-T="$ROOT/templates/AGENTS_WORKFLOW.md"
-grep -q 'claim --json`, then `bd dolt push`' "$T" && ok "template: push beads right after the claim" || bad "template: claim push" "missing"
+# --- AGENTS.md: the claim is synced at once, and a WIP branch is continued, not restarted ---
+T="$ROOT/AGENTS.md"
+grep -q 'claim --json`, then `bd dolt push`' "$T" && ok "AGENTS.md: push beads right after the claim" || bad "AGENTS.md: claim push" "missing"
 grep -q 'WIP:' "$T" && grep -qF 'git switch bd/<id>' "$T" && grep -qF 'git pull --ff-only origin bd/<id>' "$T" \
-  && ok "template: continue from a WIP branch and its WIP note" || bad "template: WIP rule" "missing"
+  && ok "AGENTS.md: continue from a WIP branch and its WIP note" || bad "AGENTS.md: WIP rule" "missing"
 rm -rf "$W/logs"

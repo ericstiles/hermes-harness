@@ -32,6 +32,19 @@ eq "slept: a sleep line but no lease loss in the run log is not a lost run" "$(h
 agent_log 0; mklog c "Computer slept for 120s during a model request" "$LEASE"
 eq "slept: both lines in the run log itself work without agent.log" "$(hh_host_slept "$LOGF")" 120
 
+# an older sleep+lease pair in agent.log must not be blamed for a later, bare lease loss (review of PR #93)
+{ echo "2026-12-20 01:00:00,100 WARNING run_agent: Computer slept for 300s during a model request"
+  echo "2026-12-20 01:00:02,001 ERROR run_agent: Session turn lease refresh stayed locked through its lifetime"
+  echo "2026-12-21 06:50:00,100 INFO run_agent: Turn started session=abc"
+  echo "2026-12-21 06:55:14,001 ERROR run_agent: Session turn lease refresh stayed locked through its lifetime"; } > "$tmp/agent.log"
+export HERMES_AGENT_LOG="$tmp/agent.log"; mklog s1 "$LEASE"
+eq "slept: an old sleep+lease pair does not explain a later lease loss with no sleep of its own" "$(hh_host_slept "$LOGF")" ""
+# the sleep line is too far before the lease line (more than 30 lines): not the same event
+{ echo "2026-12-21 06:00:00,100 WARNING run_agent: Computer slept for 300s during a model request"
+  for i in $(seq 1 40); do echo "2026-12-21 06:10:$i INFO run_agent: busy"; done
+  echo "2026-12-21 06:55:14,001 ERROR run_agent: Session turn lease refresh stayed locked through its lifetime"; } > "$tmp/agent.log"
+eq "slept: a sleep line more than 30 lines before the lease line is not paired with it" "$(hh_host_slept "$LOGF")" ""
+
 # --- the class: only the marker hermes-run writes makes it HOST_SLEPT ---
 mklog d "$LEASE" "HOST_SLEPT: 300s"
 eq "classify: the HOST_SLEPT marker line gives HOST_SLEPT" "$(hermes_classify "$LOGF" 1)" HOST_SLEPT

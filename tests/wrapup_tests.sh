@@ -32,6 +32,19 @@ eq "project writes: an empty log counts 0" "$(: > "$tmp/empty.log"; hh_project_w
 out=$(HERMES_LOG_DIR="$tmp/l1lc" runit "$BIN/hermes-supervise" "$NF")
 say "$out" | grep -q '^CLASS=TIMEOUT$' && say "$out" | grep -q '^ACTION=AUTO_RELAUNCH$' \
   && ok "supervise: a timeout that wrote project files in the current format -> AUTO_RELAUNCH" || bad "supervise: new format" "$out"
+# bead 8h9: say what the run did, so the orchestrator does not split a nearly finished bead
+say "$out" | grep -q '^WHY=.*3 project writes' && ! say "$out" | grep -q '^WHY=.*saved as WIP' && say "$out" | grep -q '^WHY=.*do not split' \
+  && ok "supervise 8h9: a timeout with project writes says how many and not to split" || bad "supervise 8h9: writes" "$out"
+# hermes-run saved the run's dirty tree itself (y09): that is progress even if the log shows no write lines
+printf '%s\n' 'Query: do one issue' '  ┊ 💻 $ bd update learn_hermes-abc --claim --json' '✍️ Write /tmp/probe.py  0.1s' \
+  'WIP_SAVED: wip/20261227T000000Z abc1234 2 paths (saved by hermes-run after TIMEOUT, no model)' > "$tmp/wip_only.log"
+out=$(HERMES_LOG_DIR="$tmp/l8h9" runit "$BIN/hermes-supervise" "$tmp/wip_only.log")
+say "$out" | grep -q '^ACTION=AUTO_RELAUNCH$' && say "$out" | grep -q '^WHY=.*saved as WIP on wip/20261227T000000Z' && say "$out" | grep -q '^WHY=.*do not split' \
+  && ok "supervise 8h9: a WIP_SAVED line counts as progress: relaunch to finish, WHY names the WIP branch" || bad "supervise 8h9: wip only" "$out"
+printf '%s\n' 'Query: do one issue' '✍️ Write /tmp/probe.py  0.1s' > "$tmp/explored.log"
+out=$(HERMES_LOG_DIR="$tmp/l8h9b" runit "$BIN/hermes-supervise" "$tmp/explored.log")
+say "$out" | grep -q '^ACTION=ASK_HUMAN$' && say "$out" | grep -q '^WHY=.*only explored' \
+  && ok "supervise 8h9: only /tmp writes and no WIP_SAVED keeps the 'only explored' verdict" || bad "supervise 8h9: explored" "$out"
 hh_wip_saved "$WF" && ok "RUN_WIP_SAVED line detected" || bad "wip saved" "$WF"
 hh_wip_saved "$FX/timeout_killed.log" && bad "wip saved false positive" "timeout_killed" || ok "no RUN_WIP_SAVED line -> not saved"
 

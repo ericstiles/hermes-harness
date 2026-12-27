@@ -95,6 +95,10 @@ if [ -n "$wrapped" ]; then
   [ -r "$wrapped" ] && work_log=$wrapped
 fi
 issue=$(hh_claimed_issue "$work_log")
+# what the stopped run did (bead 8h9): its project writes and commits, and the branch hermes-run saved its
+# uncommitted files on (a "WIP_SAVED: <branch> ..." line, lib/wipsave.sh): that is progress too
+pw=$(hh_project_writes "$work_log")
+wipbr=$(tr -d '\r' < "$work_log" | sed -n 's/^WIP_SAVED: \([^ ]*\) .*/\1/p' | tail -n 1)
 today=$(date +%Y%m%d)
 count_today() { # <issue> [class]
   [ -f "$STATE" ] || { echo 0; return; }
@@ -113,11 +117,12 @@ case "$class" in
   TIMEOUT)
     if [ -n "$issue" ] && [ "$(count_today "$issue" TIMEOUT)" -ge 2 ]; then
       why="issue $issue timed out twice today: split it (bd create ... --deps discovered-from:$issue), bd update $issue --status blocked, then relaunch"
-    elif [ "$(hh_project_writes "$work_log")" = 0 ]; then
+    elif [ "$pw" = 0 ] && [ -z "$wipbr" ]; then
       why="issue ${issue:-unknown} timed out having written no project file and made no commit (it only explored), so a longer timeout is unlikely to help: read its WIP: note (bd show ${issue:-<id>}), split it (bd create ... --deps discovered-from:${issue:-<id>}), bd update ${issue:-<id>} --status blocked, then relaunch"
     elif [ "$relaunches" -ge "$MAX_RELAUNCH" ]; then why="relaunch limit ($MAX_RELAUNCH/day) reached for $issue"
     else action=AUTO_RELAUNCH; next="hermes-launch --reason TIMEOUT --issue ${issue:-unknown} --timeout ${next_to}m"
-         why="killed by timeout before finishing; relaunch with ${next_to}m"; fi ;;
+         # bead 8h9: say what the run did, so a nearly finished bead is relaunched to finish, not split
+         why="killed by timeout before finishing, but it was working ($pw project writes or commits${wipbr:+; the uncommitted files it left were saved as WIP on $wipbr}): relaunch with ${next_to}m to finish it, do not split"; fi ;;
   SANDBOX_DOWN)
     if [ "$relaunches" -ge "$MAX_RELAUNCH" ]; then why="relaunch limit reached"
     else action=AUTO_RELAUNCH; next="colima start && hermes-launch --reason SANDBOX_DOWN --issue ${issue:-unknown}"; why="Docker/colima not running"; fi ;;

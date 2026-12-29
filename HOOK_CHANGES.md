@@ -23,8 +23,9 @@ over; its research-project machinery and its "ask on every push and PR merge" ru
 **`.1` Hermes work guard.** A new Hermes hook, next to `lib/hooks/bd_notes_guard.py`, refuses commands
 that throw away uncommitted work (`git restore`, `git checkout -- <path>`, `git reset --hard`,
 `git clean`, `git show REV:file > file`, force pushes) and recursive deletes outside scratch folders.
-`git checkout --detach origin/main`, which every run uses, stays allowed. Today `bin/hermes-run:220`
-only asks the agent in words not to discard changes.
+`git checkout --detach origin/main`, which every run uses, stays allowed. Today `PROMPT_HEAD` in
+`bin/hermes-run` only asks the agent in words ("never delete uncommitted work"; it also says to commit
+an unclean tree as WIP and push it before starting).
 
 **`.2` gh_merge_guard fails closed.** If `.claude/hooks/gh_merge_guard.py` crashes, Claude Code treats
 the error as non-blocking and the command runs, merge forms included. The fix wraps `main()` so a
@@ -36,14 +37,14 @@ been found; this closes the gap before one is.
 pushes from a script, so it is not affected.
 
 **`.4` Decisions in the bead.** When the owner decides something about a bead, the session appends a
-`DECISION (owner, <date>, '<their words>'): ...` note in the same turn. The requeue decisions of `35r`
-lived only in the conversation and had to survive compaction in a summary. The rule goes in
-`AGENTS_LOCAL.md`, not `AGENTS.md`.
+`DECISION (owner, <date>, '<their words>'): ...` note in the same turn. A decision made only in the
+conversation can be lost when it is compacted; `hermes-harness-66y` already carries one in this form.
+The rule goes in `AGENTS_LOCAL.md`, not `AGENTS.md`.
 
 **`.5` Reviewer mutation check.** For new non-trivial logic, `pr-reviewer` changes one line in its
 throwaway worktree, shows that a new test fails, and restores it. This catches tests that stay green
-whatever the code does. The review of PR #50 ran the new tests against the old code by hand; this
-makes the second check a written step.
+whatever the code does. Running the new tests against the old code is a related check some reviews
+have done by hand; neither check is a written step today.
 
 ## Overall impact
 - **Safer unattended runs:** a Hermes agent can no longer discard its own uncommitted work or delete
@@ -58,7 +59,7 @@ makes the second check a written step.
   lists the allowed forms and tests each one.
 
 ## Changes to existing work
-- `bin/hermes-run` (`.1`, last step): the prompt wording at line 220 is cut to a pointer to the hook.
+- `bin/hermes-run` (`.1`, last step): the "never delete uncommitted work" wording in `PROMPT_HEAD` is cut to a pointer to the hook (the WIP rule stays).
   Do not edit it while a `hermes-run` loop is running (`AGENTS_LOCAL.md`).
 - `README.md` (`.1`): how to register the new hook in the Hermes config, the same way as the notes guard.
 - `.claude/hooks/gh_merge_guard.py` and `tests/merge_guard_tests.sh` (`.2`): crash handling and one test.

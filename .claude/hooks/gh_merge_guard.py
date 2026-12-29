@@ -177,8 +177,10 @@ def command_from(raw: str) -> str | None:
     return command if isinstance(command, str) else None
 
 
-def main() -> int:
+def main(raw_seen: list[str] | None = None) -> int:
     raw = sys.stdin.read()
+    if raw_seen is not None:
+        raw_seen.append(raw)
     command = command_from(raw)
     if command is None:  # unreadable: fail closed if it mentions gh and the word merge
         return BLOCK if MERGE_WORD.search(raw) and "gh" in raw else 0
@@ -188,5 +190,18 @@ def main() -> int:
     return BLOCK
 
 
+def guarded() -> int:
+    """main(), but a crash must not let a merge through: Claude Code treats a hook that errors as
+    non-blocking. Same rule as unreadable input: block only if the input mentions gh and the word merge."""
+    raw_seen: list[str] = []
+    try:
+        return main(raw_seen)
+    except Exception as exc:  # noqa: BLE001 - any crash must end in a decision
+        mentions = bool(MERGE_WORD.search(raw_seen[0]) and "gh" in raw_seen[0]) if raw_seen else True
+        sys.stderr.write(f"gh_merge_guard crashed ({type(exc).__name__}: {exc}); "
+                         f"{'blocking, the command mentions a merge' if mentions else 'allowing, no merge in the command'}\n")
+        return BLOCK if mentions else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded())

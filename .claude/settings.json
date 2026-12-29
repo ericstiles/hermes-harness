@@ -11,6 +11,9 @@
       "Bash(gh pr list *)",
       "Bash(tests/run_tests.sh)"
     ],
+    "ask": [
+      "Bash(bd dolt push*)"
+    ],
     "deny": [
       "Bash(git push *refs/heads/main)",
       "Bash(git push *refs/heads/main *)",

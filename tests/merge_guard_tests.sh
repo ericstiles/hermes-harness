@@ -79,3 +79,13 @@ hk "$HK/plain" "$ROOT" "gh pr merge 5 --squash"
 eq "merge guard hook: blocks through the CLAUDE_PROJECT_DIR fallback too" "$?" 2
 hk "$HK/norepo" "$HK/elsewhere" "pwd"; rc=$?
 [ "$rc" -ne 0 ] && ok "merge guard hook: fails closed when the guard is missing everywhere (exit $rc)" || bad "merge guard hook: fail closed" "$rc"
+
+# --- .claude/settings.json asks before `bd dolt push` (bead uhyu.3) ---
+# A permission rule, not only a sentence in CLAUDE.md. A deny rule beats ask, ask beats allow.
+ask=$(python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1]))["permissions"]; print("\n".join(p.get("ask", [])))' "$ROOT/.claude/settings.json")
+case "$(printf '%s\n' "$ask" | grep -Fx 'Bash(bd dolt push*)')" in
+  "") bad "settings.json: asks before bd dolt push" "no Bash(bd dolt push*) in permissions.ask";;
+  *) ok "settings.json: asks before bd dolt push";;
+esac
+python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1]))["permissions"]; sys.exit(any("bd dolt" in r for r in p["allow"]))' "$ROOT/.claude/settings.json"
+eq "settings.json: no allow rule overrides the bd dolt push ask" "$?" 0

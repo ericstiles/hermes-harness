@@ -34,7 +34,8 @@ it replaces the Conservative "do not commit or push" default below. A current
   close the bead with the merge commit and pull `main`. See `AGENTS_LOCAL.md`,
   "Reviewing PRs", for the rest, including starting the next bead while a
   review runs.
-- Still ask first: pushing to `main`, force-pushing, `bd dolt push`, any other
+- Still ask first (`bd dolt push` is also enforced by an `ask` rule in
+  `.claude/settings.json`): pushing to `main`, force-pushing, `bd dolt push`, any other
   merge form, and anything that writes outside this repository (e.g.
   `bin/hermes-setup` into a target repo).
 

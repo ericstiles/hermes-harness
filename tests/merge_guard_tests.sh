@@ -43,6 +43,20 @@ mg Read "gh pr merge -s 4"; eq "merge guard: ignores non-Bash tools" "$?" 0
 echo 'not json' | python3 "$MG" >/dev/null 2>&1; eq "merge guard: unreadable input without a merge passes" "$?" 0
 echo 'garbage gh pr merge -s 4' | python3 "$MG" >/dev/null 2>&1; eq "merge guard: unreadable input mentioning a merge is blocked" "$?" 2
 
+# A crash inside the guard must not let a merge through (Claude Code treats a hook that errors as non-blocking).
+crash() { # <command> -> exit code when is_allowed raises
+  python3 -c 'import json,sys; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": sys.argv[1]}}))' "$1" \
+    | python3 -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("g", sys.argv[1]); g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+def boom(_): raise RuntimeError("forced")
+g.is_allowed = boom
+sys.exit(g.guarded())' "$MG" >/dev/null 2>"$tmp/mg.err"
+}
+crash "gh pr merge 4 --rebase"; eq "merge guard: a crash on a merge command blocks it" "$?" 2
+grep -q "RuntimeError" "$tmp/mg.err" && ok "merge guard: crash block message names the error" || bad "merge guard: crash message" "$(cat "$tmp/mg.err")"
+crash "git status"; eq "merge guard: a crash on a command without a merge does not block it" "$?" 0
+
 # --- the hook COMMAND in .claude/settings.json finds the guard (bead lm3) ---
 # Claude Code keeps $CLAUDE_PROJECT_DIR at the directory the session started in, even after /cd into
 # this repo, so the command looks in the current repo first and falls back to $CLAUDE_PROJECT_DIR.

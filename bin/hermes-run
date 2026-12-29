@@ -37,6 +37,10 @@
 #   HERMES_WIP_SAVE=1            after a TIMEOUT, crash or turn limit, commit and push the sandbox clone's uncommitted
 #                                work itself (wip(<id>) on bd/<id>, else wip/<UTC time>), add a "WIP:" note and log
 #                                WIP_SAVED:; if that fails the loop stops as WIP_SAVE_FAILED; 0 = off (lib/wipsave.sh)
+#   HERMES_RUNTIME=hermes        the agent that does the work: a file lib/worker/<name>.sh (hermes, pi). hermes is the
+#                                default. pi runs `pi -p` on this host in <logs>/workspace/<repo>: no docker sandbox, so no
+#                                sandbox reset, token check, quality gate, WIP save or session resume (a tracer bullet).
+#                                HERMES_ARGS (extra agent arguments, e.g. --provider ollama --model <m>) goes to either.
 #   HERMES_REPO=/path            act on this repo instead of the current directory
 #   HERMES_LOG_DIR=/path         logs (default <repo>/logs; git-ignore it)
 #   HERMES_WORKER=<id>           a second loop in the same repo, e.g. on another model (HERMES_ARGS="--provider <p> -m <model>"):
@@ -114,6 +118,9 @@ cd "$REPO_ROOT" || exit 2
 . "$HARNESS_HOME/lib/runtime.sh"
 # shellcheck source=../lib/sandbox.sh
 . "$HARNESS_HOME/lib/sandbox.sh"
+# shellcheck source=../lib/worker.sh
+. "$HARNESS_HOME/lib/worker.sh" # hh_worker_load, hh_rt_*: the agent that does the work, HERMES_RUNTIME (bead n9t7)
+hh_worker_load || exit 2
 # shellcheck source=../lib/gate.sh
 . "$HARNESS_HOME/lib/gate.sh" # hh_gate_command / hh_gate_run: the quality gate after a PR (bead 27z)
 # shellcheck source=../lib/token_check.sh
@@ -214,13 +221,16 @@ export HERMES_HARNESS_CLAIMS="$LOCK/claims"
 REQUEUE_HISTORY="$LOCK/requeued"; : > "$REQUEUE_HISTORY"
 NOTES_BEFORE="$LOCK/notes-before.json" # every issue before the current run (lib/parked.sh)
 
-docker info >/dev/null 2>&1 || { echo "Docker daemon not running (try: colima start)" >&2; echo "RUN_RESULT=SANDBOX_DOWN"; exit 2; }
+! hh_rt_cap sandbox || docker info >/dev/null 2>&1 || { echo "Docker daemon not running (try: colima start)" >&2; echo "RUN_RESULT=SANDBOX_DOWN"; exit 2; }
 
 NO_HUMAN="No human is present and nobody will answer questions: never ask one or wait for \
 confirmation; a reply without a tool call ends the session. Only stop when the PR URL is printed, \
 or after printing RUN_BLOCKED, RUN_REQUEUED or NO_READY_WORK on its own line."
-PROMPT_HEAD="Follow AGENTS.md \"Autonomous Beads workflow\" for the repo in /workspace/$NAME \
-(clone $REPO with gh${HERMES_WORKER:+ into /workspace/$NAME} if missing; otherwise run: git fetch origin && git checkout --detach origin/main \
+WORKDIR=$(hh_rt_workdir) # where the agent works: /workspace/<name> in the Hermes sandbox, else a clone on this host
+if hh_rt_cap sandbox; then CLONE_RULE="clone $REPO with gh${HERMES_WORKER:+ into $WORKDIR} if missing"
+else CLONE_RULE="clone $REPO with gh into $WORKDIR if $WORKDIR/.git is missing"; fi
+PROMPT_HEAD="Follow AGENTS.md \"Autonomous Beads workflow\" for the repo in $WORKDIR \
+($CLONE_RULE; otherwise run: git fetch origin && git checkout --detach origin/main \
 ; never delete uncommitted work). If the tree is not clean, do not carry it into your issue: commit it as WIP \
 on the branch it is on, push that branch, then start your issue from a clean origin/main. A new issue always \
 starts on a new branch bd/<id> from origin/main in a clean tree: never continue new work on another issue's \
@@ -243,7 +253,7 @@ wrapup_prompt() { # <issue id or empty> <why the session is being wrapped up>
   local id=${1:-<the issue you claimed>}
   printf '%s' "No human is present; never ask a question. $2 This session gets only a few more \
 minutes, so do NOT continue the implementation: save your progress for the next run, in as few \
-terminal commands as possible. (1) In /workspace/$NAME, your branch is bd/$id, except on a \
+terminal commands as possible. (1) In $WORKDIR, your branch is bd/$id, except on a \
 review-fix issue, where it is the PR branch bd/<T> that the issue names. If it has uncommitted or \
 unpushed changes, commit them as \"wip($id): <summary>\" and \
 git push origin <branch>:refs/heads/<branch> (never main, never force-push). (2) bd update $id \
@@ -274,13 +284,8 @@ opening_prepare() { # <issue id>: sets opening_log, appends to iter_prompt
 
 # Effective model: HERMES_ARGS (-m/--model, --provider) wins over config.yaml.
 read -ra _args <<< "${HERMES_ARGS:-}"
-_cfg() { # _cfg <key>  -> value, or warn on stderr (never silent)
-  local v; v=$(hermes config get "$1" 2>/dev/null | tail -n1)
-  [ -n "$v" ] || echo "warning: 'hermes config get $1' returned nothing" >&2
-  printf '%s' "$v"
-}
-MODEL=$(_cfg model.default)
-PROVIDER=$(_cfg model.provider)
+MODEL=$(hh_rt_config model)
+PROVIDER=$(hh_rt_config provider)
 for ((j = 0; j < ${#_args[@]}; j++)); do
   case "${_args[j]}" in
     -m|--model) MODEL=${_args[j+1]:-$MODEL} ;;
@@ -289,8 +294,12 @@ for ((j = 0; j < ${#_args[@]}; j++)); do
     --provider=*) PROVIDER=${_args[j]#--provider=} ;;
   esac
 done
-IMAGE=$(_cfg terminal.docker_image)
+IMAGE=$(hh_rt_config image)
 echo "== repo: $REPO | model: ${MODEL:-unknown} | provider: ${PROVIDER:-unknown} | sandbox: ${IMAGE:-default} | timeout: $TIMEOUT (+$EXTEND on progress, cap $EXTEND_CAP) | retry-on-timeout: $RETRY | max issues: $MAX"
+if ! hh_rt_cap sandbox; then
+  echo "runtime: $HH_RUNTIME on this host, working in $WORKDIR; no docker sandbox, so no sandbox reset, token check, quality gate, WIP save, session resume or context line"
+  [ "$CLEAN" != 1 ] || { echo "clean: resets the Hermes sandbox clone; runtime $HH_RUNTIME has none" >&2; exit 2; }
+fi
 if [ "$CLEAN" = 1 ]; then
   [ -n "$IMAGE" ] || { echo "clean: terminal.docker_image is not set, so the sandbox container cannot be found; not starting a run" >&2; exit 2; }
   hh_sandbox_reset "$IMAGE" "$NAME" "$LOG_DIR" || exit 2
@@ -306,6 +315,7 @@ existing_pr() { # <issue> -> URL of a PR from branch bd/<issue>, empty if none o
   gh pr list --repo "$REPO" --head "bd/$1" --state all --json url -q '.[0].url' 2>/dev/null | head -n 1
 }
 session_id() { # <logfile> -> Hermes session id from the exit footer ("Session:  <id>"), empty if none
+  hh_rt_cap sessions || return 0
   hh_footer_session_id "$1"
 }
 
@@ -314,6 +324,7 @@ session_id() { # <logfile> -> Hermes session id from the exit footer ("Session: 
 # RUN_RESULT=TOKEN_MISSING (hermes-supervise reads it) and returns 1. No answer at all is only a warning.
 token_check() {
   [ "$TOKEN_CHECK" = 1 ] && [ "$token_checked" = 0 ] || return 0
+  hh_rt_cap token_check || return 0
   token_checked=1
   local out stamp res why verdict
   stamp=$(date +%Y%m%d-%H%M%S); log="$LOG_DIR/run-$stamp.log"; timed="$LOG_DIR/run-$stamp.timed.txt"
@@ -360,16 +371,19 @@ unclaim_stale() { # <logfile>
 # STAMP_ID (the bead its timed log is stamped with, empty if unknown).
 run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wrap-up: no extension)
   local stamp start end issue prompt=${iter_prompt:-$PROMPT} extend=$EXTEND cap=$EXTEND_CAP
-  local -a ps resume=()
+  local -a ps
+  local wd=""
   # A resumed session does not claim again: its bead is in the log before it (the run being
   # resumed, else this iteration's claim log). A fresh run starts with no id.
   STAMP_ID=""
   if [ -n "${2:-}" ]; then
-    resume=(--resume "$2"); prompt=${3:-$RESUME_PROMPT}
+    prompt=${3:-$RESUME_PROMPT}
     [ ! -f "${log:-}" ] || STAMP_ID=$(claimed_issue "$log")
     [ -n "$STAMP_ID" ] || [ ! -f "${claim_log:-}" ] || STAMP_ID=$(claimed_issue "$claim_log")
   fi
   if [ -n "${3:-}" ]; then extend=0; cap=$1; fi
+  hh_rt_argv "$prompt" "${2:-}"
+  hh_rt_cap sandbox || { wd=$(hh_rt_workdir); mkdir -p "$wd" || return 2; }
   run_start=$(date +%Y%m%d_%H%M%S)
   stamp=$(date +%Y%m%d-%H%M%S)
   # two runs in the same second (a fast resume/retry) must not overwrite each other's log
@@ -403,8 +417,9 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
     [ -z "$beads" ] || printf '%s\n' "$beads"
     printf 'RUN_PROVIDER: %s\n' "${PROVIDER:-unknown}"
     printf 'RUN_MODEL: %s\n' "${MODEL:-unknown}"
+    [ -z "$wd" ] || cd "$wd" || exit 2 # a host runtime starts in its own clone; this group is a subshell
     python3 -u "$WATCHDOG" --limit "$1" --extend "$extend" --cap "$cap" --log "$log" -- \
-      hermes chat --pass-session-id ${resume[@]+"${resume[@]}"} ${HERMES_ARGS:-} -q "$prompt" 2>&1; } \
+      "${HH_RT_ARGV[@]}" 2>&1; } \
     | tee "$log" 2>"$tee_err" | python3 -u "$HARNESS_HOME/lib/tsfilter.py" --log "$timed" --id "$STAMP_ID"
   ps=("${PIPESTATUS[@]}")
   trap - PIPE
@@ -507,7 +522,7 @@ notes_check() {
 
 # The session of the run that just ended: its footer, else (killed or crashed, no footer) the
 # harness session that started with it in Hermes' store.
-find_session() { local s; s=$(session_id "$log"); [ -n "$s" ] || s=$(hh_find_session "$run_start" "${seen_sids:-}"); printf '%s' "$s"; }
+find_session() { hh_rt_cap sessions || return 0; local s; s=$(session_id "$log"); [ -n "$s" ] || s=$(hh_find_session "$run_start" "${seen_sids:-}"); printf '%s' "$s"; }
 # After run_once: the session it found for this run (cur_sid), or the footer of the current log.
 run_session() { local s; s=$(session_id "$log"); [ -n "$s" ] || s=${cur_sid:-}; printf '%s' "$s"; }
 
@@ -569,6 +584,7 @@ baseline_line() {
 # to disk. Always exactly one CONTEXT: line and exit 0: it must never change a run's result.
 context_line() { # <session-id>
   local out export_json rc limit=${HERMES_CONTEXT_TIMEOUT:-30s}
+  hh_rt_cap sessions || { echo "CONTEXT: unavailable (runtime $HH_RUNTIME has no sessions)"; return 0; }
   if [ -z "$1" ]; then
     echo "CONTEXT: unavailable (no session found: no Session: footer and no harness session in hermes sessions list)"
     return 0
@@ -634,7 +650,7 @@ wip_save() { # <log with the claim> <why: the run's class>
        return 0 ;;
     2) echo "note: no sandbox clone to look in; could not check for unsaved work"; return 0 ;;
   esac
-  loop_say "WIP_SAVE_FAILED: could not commit and push the uncommitted work in /workspace/$NAME (exit $rc); the files are untouched. Details: $out"
+  loop_say "WIP_SAVE_FAILED: could not commit and push the uncommitted work in $WORKDIR (exit $rc); the files are untouched. Details: $out"
   echo "RUN_RESULT=WIP_SAVE_FAILED" | tee -a "$log"
   hh_stamp_line "RUN_RESULT=WIP_SAVE_FAILED" "$STAMP_ID" >> "$timed" 2>/dev/null || true
   class=WIP_SAVE_FAILED

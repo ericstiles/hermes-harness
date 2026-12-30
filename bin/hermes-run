@@ -437,7 +437,8 @@ run_once() { # <timeout> [session-id-to-resume [prompt]]   (a custom prompt = wr
   stop_reason=$([ -n "$sid" ] && hh_stop_reason "$sid" || echo unknown)
   # An empty or unmatched id must not be silent (bead ouj): say which step found nothing (terminal only: the
   # raw run log's layout is fixed).
-  if [ -z "$sid" ]; then echo "note: no session id: no Session: footer in $log and no harness session in hermes sessions list"
+  if [ -z "$sid" ] && ! hh_rt_cap sessions; then :  # this runtime has no sessions: nothing to note
+  elif [ -z "$sid" ]; then echo "note: no session id: no Session: footer in $log and no harness session in hermes sessions list"
   elif [ "$stop_reason" = unknown ]; then echo "note: no 'Turn ended' line for session $sid in $(hh_agent_log)"; fi
   stop_line="STOP_REASON: $stop_reason"
   echo "$stop_line" | tee -a "$log"
@@ -560,6 +561,7 @@ beads_start_line() { _beads_line start; }
 # `hermes prompt-size --json` (offline, run in the repo root so the context files are the
 # target repo's). Hermes reports chars/bytes there, not tokens. Never fails the run.
 baseline_line() {
+  hh_rt_cap sessions || return 0 # prints nothing: `hermes prompt-size` describes Hermes' prompt, not another agent's
   local json rc limit=${HERMES_BASELINE_TIMEOUT:-15s}
   json=$(python3 "$WATCHDOG" --limit "$limit" --extend 0 --grace 2s --log /dev/null -- \
          hermes prompt-size --json 2>/dev/null); rc=$?

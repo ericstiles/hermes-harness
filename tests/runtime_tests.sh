@@ -46,6 +46,8 @@ say "$out" | grep -q '^runtime: pi on this host' && say "$out" | grep -q 'model:
   && ok "pi runtime: the runtime and its skipped steps are said once; model and provider come from HERMES_ARGS; docker is not needed" || bad "pi banner" "$out"
 grep -q '^RUN_RESULT=' "$(first_log)" && ok "pi runtime: the run is classified (RUN_RESULT in the log)" || bad "pi RUN_RESULT" "$(tail -n 5 "$(first_log)")"
 say "$out" | grep -q 'CONTEXT: unavailable (runtime pi has no sessions)' && ok "pi runtime: no session, so the context line says why" || bad "pi context" "$out"
+say "$out" | grep -q 'CONTEXT: baseline' && bad "pi runtime: no hermes prompt-size baseline" "$out" || ok "pi runtime: no hermes prompt-size baseline line (i9yt)"
+say "$out" | grep -q 'no session id' && bad "pi runtime: no 'no session id' note" "$out" || ok "pi runtime: no 'no session id' note, the runtime has no sessions (i9yt)"
 
 # --- --clean resets the Hermes sandbox clone; a runtime with no sandbox refuses it ---
 reset_db; bead om-a 1 open
